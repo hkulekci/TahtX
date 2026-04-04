@@ -2,6 +2,153 @@ enum UiSize { small, medium, large, extraLarge }
 
 enum FilterPreset { normal, highContrast, inverted, nightMode }
 
+/// Color overlay themes for low-vision accessibility
+enum ColorTheme {
+  none,           // No color filter
+  grayscale,      // Grayscale
+  invertGray,     // Inverted grayscale (white on black)
+  yellowOnBlack,  // Yellow text on black background
+  blackOnYellow,  // Black text on yellow background
+  greenOnBlack,   // Green on black
+  blueOnWhite,    // Blue tint on white
+  sepiaLight,     // Warm sepia light
+  sepiaDark,      // Warm sepia dark
+  redFilter,      // Red channel only
+  highContrastBW, // High contrast black/white
+}
+
+class ColorThemeData {
+  final String name;
+  final int fgColor;   // foreground preview color (ARGB)
+  final int bgColor;   // background preview color (ARGB)
+  final List<double>? matrix; // 4x5 color matrix, null = no filter
+
+  const ColorThemeData({
+    required this.name,
+    required this.fgColor,
+    required this.bgColor,
+    this.matrix,
+  });
+
+  static const themes = <ColorTheme, ColorThemeData>{
+    ColorTheme.none: ColorThemeData(
+      name: 'Normal',
+      fgColor: 0xFF000000,
+      bgColor: 0xFFFFFFFF,
+    ),
+    ColorTheme.grayscale: ColorThemeData(
+      name: 'Gri Tonlama',
+      fgColor: 0xFF333333,
+      bgColor: 0xFFDDDDDD,
+      matrix: [
+        0.299, 0.587, 0.114, 0, 0,
+        0.299, 0.587, 0.114, 0, 0,
+        0.299, 0.587, 0.114, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.invertGray: ColorThemeData(
+      name: 'Ters Gri',
+      fgColor: 0xFFDDDDDD,
+      bgColor: 0xFF222222,
+      matrix: [
+        -0.299, -0.587, -0.114, 0, 255,
+        -0.299, -0.587, -0.114, 0, 255,
+        -0.299, -0.587, -0.114, 0, 255,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.yellowOnBlack: ColorThemeData(
+      name: 'Sarı-Siyah',
+      fgColor: 0xFFFFFF00,
+      bgColor: 0xFF1A1A2E,
+      matrix: [
+        -0.8, -0.587, -0.114, 0, 255,
+        -0.4, -0.587, -0.114, 0, 255,
+        -0.299, -0.587, -0.114, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.blackOnYellow: ColorThemeData(
+      name: 'Siyah-Sarı',
+      fgColor: 0xFF000000,
+      bgColor: 0xFFFFFF00,
+      matrix: [
+        0.5, 0.587, 0.114, 0, 40,
+        0.4, 0.587, 0.114, 0, 40,
+        0.1, 0.1, 0.05, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.greenOnBlack: ColorThemeData(
+      name: 'Yeşil-Siyah',
+      fgColor: 0xFF00FF00,
+      bgColor: 0xFF001100,
+      matrix: [
+        -0.299, -0.587, -0.114, 0, 0,
+        -0.299, -0.587, -0.114, 0, 255,
+        -0.299, -0.587, -0.114, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.blueOnWhite: ColorThemeData(
+      name: 'Mavi-Beyaz',
+      fgColor: 0xFF000080,
+      bgColor: 0xFFE8E8FF,
+      matrix: [
+        0.15, 0.15, 0.15, 0, 20,
+        0.15, 0.15, 0.15, 0, 20,
+        0.4, 0.5, 0.6, 0, 60,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.sepiaLight: ColorThemeData(
+      name: 'Sıcak Açık',
+      fgColor: 0xFF5C4033,
+      bgColor: 0xFFF5E6D0,
+      matrix: [
+        0.393, 0.769, 0.189, 0, 0,
+        0.349, 0.686, 0.168, 0, 0,
+        0.272, 0.534, 0.131, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.sepiaDark: ColorThemeData(
+      name: 'Sıcak Koyu',
+      fgColor: 0xFFD4A574,
+      bgColor: 0xFF3D2B1F,
+      matrix: [
+        -0.393, -0.769, -0.189, 0, 255,
+        -0.349, -0.686, -0.168, 0, 200,
+        -0.272, -0.534, -0.131, 0, 100,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.redFilter: ColorThemeData(
+      name: 'Kırmızı',
+      fgColor: 0xFFFF0000,
+      bgColor: 0xFF330000,
+      matrix: [
+        1, 0.3, 0.3, 0, 0,
+        0, 0.1, 0, 0, 0,
+        0, 0, 0.1, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.highContrastBW: ColorThemeData(
+      name: 'Sert Kontrast',
+      fgColor: 0xFF000000,
+      bgColor: 0xFFFFFFFF,
+      matrix: [
+        3, 3, 3, 0, -600,
+        3, 3, 3, 0, -600,
+        3, 3, 3, 0, -600,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+  };
+}
+
 class ImageFilterSettings {
   final double contrast;
   final double brightness;
@@ -96,12 +243,14 @@ class AppSettings {
   final FilterPreset activePreset;
   final ImageFilterSettings filterSettings;
   final CropRegion cropRegion;
+  final ColorTheme colorTheme;
 
   const AppSettings({
     this.uiSize = UiSize.large,
     this.activePreset = FilterPreset.normal,
     this.filterSettings = const ImageFilterSettings(),
     this.cropRegion = const CropRegion(),
+    this.colorTheme = ColorTheme.none,
   });
 
   AppSettings copyWith({
@@ -109,12 +258,14 @@ class AppSettings {
     FilterPreset? activePreset,
     ImageFilterSettings? filterSettings,
     CropRegion? cropRegion,
+    ColorTheme? colorTheme,
   }) {
     return AppSettings(
       uiSize: uiSize ?? this.uiSize,
       activePreset: activePreset ?? this.activePreset,
       filterSettings: filterSettings ?? this.filterSettings,
       cropRegion: cropRegion ?? this.cropRegion,
+      colorTheme: colorTheme ?? this.colorTheme,
     );
   }
 

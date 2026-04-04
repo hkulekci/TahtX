@@ -88,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Kamera Ayarlari',
+              'Kamera Ayarları',
               style: TextStyle(
                 fontSize: 16 * scale,
                 fontWeight: FontWeight.bold,
@@ -114,7 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SizedBox(height: 12 * scale),
             _buildTextField(
               controller: _usernameController,
-              label: 'Kullanici Adi',
+              label: 'Kullanıcı Adı',
               hint: 'admin',
               icon: Icons.person,
               scale: scale,
@@ -122,7 +122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SizedBox(height: 12 * scale),
             _buildTextField(
               controller: _passwordController,
-              label: 'Sifre',
+              label: 'Şifre',
               hint: '********',
               icon: Icons.lock,
               scale: scale,
@@ -188,7 +188,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Gorunum Ayarlari',
+              'Görünüm Ayarları',
               style: TextStyle(
                 fontSize: 16 * scale,
                 fontWeight: FontWeight.bold,
@@ -201,7 +201,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               segments: [
                 ButtonSegment(
                   value: UiSize.small,
-                  label: Text('Kucuk', style: TextStyle(fontSize: 11 * scale)),
+                  label: Text('Küçük', style: TextStyle(fontSize: 11 * scale)),
                   icon: Icon(Icons.text_fields, size: 16 * scale),
                 ),
                 ButtonSegment(
@@ -211,13 +211,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ButtonSegment(
                   value: UiSize.large,
-                  label: Text('Buyuk', style: TextStyle(fontSize: 11 * scale)),
+                  label: Text('Büyük', style: TextStyle(fontSize: 11 * scale)),
                   icon: Icon(Icons.text_fields, size: 24 * scale),
                 ),
                 ButtonSegment(
                   value: UiSize.extraLarge,
                   label:
-                      Text('Cok Buyuk', style: TextStyle(fontSize: 11 * scale)),
+                      Text('Çok Büyük', style: TextStyle(fontSize: 11 * scale)),
                   icon: Icon(Icons.text_fields, size: 28 * scale),
                 ),
               ],
@@ -226,7 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             SizedBox(height: 24 * scale),
             Text(
-              'Goruntu Preset',
+              'Görüntü Preset',
               style: TextStyle(fontSize: 13 * scale),
             ),
             SizedBox(height: 8 * scale),
@@ -245,7 +245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Sifirlama',
+              'Sıfırlama',
               style: TextStyle(
                 fontSize: 16 * scale,
                 fontWeight: FontWeight.bold,
@@ -260,13 +260,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         provider.resetCrop();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                              content: Text('Bolge secimi sifirlandi')),
+                              content: Text('Bölge seçimi sıfırlandı')),
                         );
                       }
                     : null,
                 icon: Icon(Icons.crop_free, size: 20 * scale),
                 label: Text(
-                  'Bolge Secimini Sifirla',
+                  'Bölge Seçimini Sıfırla',
                   style: TextStyle(fontSize: 14 * scale),
                 ),
                 style: OutlinedButton.styleFrom(
@@ -278,8 +278,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SizedBox(height: 8 * scale),
             Text(
               provider.cropRegion.isActive
-                  ? 'Aktif bolge secimi var'
-                  : 'Bolge secimi yok',
+                  ? 'Aktif bölge seçimi var'
+                  : 'Bölge seçimi yok',
               style: TextStyle(
                 fontSize: 11 * scale,
                 color: provider.cropRegion.isActive
@@ -295,11 +295,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _buildPresetTiles(SettingsProvider provider, double scale) {
     final presets = {
-      FilterPreset.normal: ('Normal', Icons.brightness_auto, 'Varsayilan ayarlar'),
+      FilterPreset.normal: ('Normal', Icons.brightness_auto, 'Varsayılan ayarlar'),
       FilterPreset.highContrast: (
-        'Yuksek Kontrast',
+        'Yüksek Kontrast',
         Icons.contrast,
-        'Yazi okunurlugunu artirir'
+        'Yazı okunurluğunu artırır'
       ),
       FilterPreset.inverted: (
         'Ters Renk',
@@ -309,7 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       FilterPreset.nightMode: (
         'Gece Modu',
         Icons.nightlight,
-        'Goz yorgunlugunu azaltir'
+        'Göz yorgunluğunu azaltır'
       ),
     };
 
@@ -393,7 +393,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (cameraProvider.isConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Baglanti basarili! URL: ${cameraProvider.streamUrl}'),
+          content: Text('Bağlantı başarılı! URL: ${cameraProvider.streamUrl}'),
           backgroundColor: Colors.green,
         ),
       );
@@ -405,7 +405,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(Icons.error, color: Colors.red),
               SizedBox(width: 8),
-              Text('Baglanti Hatasi'),
+              Text('Bağlantı Hatası'),
             ],
           ),
           content: SingleChildScrollView(

@@ -19,7 +19,7 @@ class _CropSelectorState extends State<CropSelector> {
   late List<Offset> _corners;
   int? _draggingIndex;
 
-  static const _labels = ['Sol Ust', 'Sag Ust', 'Sag Alt', 'Sol Alt'];
+  static const _labels = ['Sol Üst', 'Sağ Üst', 'Sağ Alt', 'Sol Alt'];
 
   @override
   void initState() {
@@ -121,7 +121,7 @@ class _CropSelectorState extends State<CropSelector> {
                       ElevatedButton.icon(
                         onPressed: _reset,
                         icon: Icon(Icons.refresh, size: 20 * scale),
-                        label: Text('Sifirla',
+                        label: Text('Sıfırla',
                             style: TextStyle(fontSize: 14 * scale)),
                         style: ElevatedButton.styleFrom(
                           padding: EdgeInsets.symmetric(
@@ -134,7 +134,7 @@ class _CropSelectorState extends State<CropSelector> {
                       ElevatedButton.icon(
                         onPressed: widget.onDone,
                         icon: Icon(Icons.close, size: 20 * scale),
-                        label: Text('Iptal',
+                        label: Text('İptal',
                             style: TextStyle(fontSize: 14 * scale)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red,
@@ -288,7 +288,7 @@ class _CornerOverlayPainter extends CustomPainter {
     // Draw instruction text at top center
     final instructionPainter = TextPainter(
       text: TextSpan(
-        text: 'Tahtanin 4 kosesini surukleyin',
+        text: 'Tahtanın 4 köşesini sürükleyin',
         style: TextStyle(
           color: Colors.white,
           fontSize: 14 * scale,

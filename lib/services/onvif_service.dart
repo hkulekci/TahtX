@@ -123,7 +123,7 @@ class OnvifService {
     }
 
     throw OnvifException(
-      'ONVIF servisi bulunamadi. Kamerada ONVIF aktif mi?\n'
+      'ONVIF servisi bulunamadı. Kamerada ONVIF aktif mi?\n'
       'Denenen yollar:\n${errors.join('\n')}',
     );
   }
@@ -287,7 +287,7 @@ class OnvifService {
           ? responseXml.substring(0, 500)
           : responseXml;
       throw OnvifException(
-        'Stream URI bulunamadi.\nKamera yaniti:\n$snippet',
+        'Stream URI bulunamadı.\nKamera yanıtı:\n$snippet',
       );
     }
 
@@ -344,7 +344,7 @@ class OnvifService {
     // We can't easily test RTSP URLs without VLC, so return the most common one
     // The user can override with manual RTSP URL if needed
     throw OnvifException(
-      'ONVIF ile stream URL alinamadi.\n\n'
+      'ONVIF ile stream URL alınamadı.\n\n'
       'Manuel RTSP URL deneyin:\n'
       '${commonUrls.take(4).join('\n')}',
     );

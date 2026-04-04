@@ -44,7 +44,7 @@ class ImageFilterControls extends StatelessWidget {
                     Icon(Icons.tune, size: 24 * scale),
                     SizedBox(width: 8 * scale),
                     Text(
-                      'Goruntu Filtreleri',
+                      'Görüntü Filtreleri',
                       style: TextStyle(
                         fontSize: 18 * scale,
                         fontWeight: FontWeight.bold,
@@ -67,7 +67,7 @@ class ImageFilterControls extends StatelessWidget {
                   children: [
                     // Presets section
                     Text(
-                      'Hazir Ayarlar',
+                      'Hazır Ayarlar',
                       style: TextStyle(
                         fontSize: 16 * scale,
                         fontWeight: FontWeight.bold,
@@ -75,6 +75,17 @@ class ImageFilterControls extends StatelessWidget {
                     ),
                     SizedBox(height: 12 * scale),
                     _buildPresetGrid(context, provider, scale),
+                    SizedBox(height: 24 * scale),
+                    // Color themes section
+                    Text(
+                      'Renk Temaları',
+                      style: TextStyle(
+                        fontSize: 16 * scale,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 12 * scale),
+                    _buildColorThemeGrid(context, provider, scale),
                     SizedBox(height: 24 * scale),
                     // Sliders section
                     Text(
@@ -96,7 +107,7 @@ class ImageFilterControls extends StatelessWidget {
                     ),
                     SizedBox(height: 12 * scale),
                     _FilterSlider(
-                      label: 'Parlaklik',
+                      label: 'Parlaklık',
                       icon: Icons.brightness_6,
                       value: filters.brightness,
                       min: 0.0,
@@ -116,7 +127,7 @@ class ImageFilterControls extends StatelessWidget {
                     ),
                     SizedBox(height: 12 * scale),
                     _FilterSlider(
-                      label: 'Renk Sicakligi',
+                      label: 'Renk Sıcaklığı',
                       icon: Icons.palette,
                       value: filters.hue,
                       min: -180.0,
@@ -145,13 +156,13 @@ class ImageFilterControls extends StatelessWidget {
   Widget _buildPresetGrid(
       BuildContext context, SettingsProvider provider, double scale) {
     final presets = [
-      (FilterPreset.normal, 'Normal', Icons.brightness_auto, 'Varsayilan'),
-      (FilterPreset.highContrast, 'Yuksek Kontrast', Icons.contrast,
-          'Yazi okunurlugunu artirir'),
+      (FilterPreset.normal, 'Normal', Icons.brightness_auto, 'Varsayılan'),
+      (FilterPreset.highContrast, 'Yüksek Kontrast', Icons.contrast,
+          'Yazı okunurluğunu artırır'),
       (FilterPreset.inverted, 'Ters Renk', Icons.invert_colors,
           'Beyaz tahta → siyah arka plan'),
       (FilterPreset.nightMode, 'Gece Modu', Icons.nightlight,
-          'Goz yorgunlugunu azaltir'),
+          'Göz yorgunluğunu azaltır'),
     ];
 
     return Wrap(
@@ -213,6 +224,70 @@ class ImageFilterControls extends StatelessWidget {
       }).toList(),
     );
   }
+
+  Widget _buildColorThemeGrid(
+      BuildContext context, SettingsProvider provider, double scale) {
+    return Wrap(
+      spacing: 8 * scale,
+      runSpacing: 8 * scale,
+      children: ColorTheme.values.map((theme) {
+        final data = ColorThemeData.themes[theme]!;
+        final isActive = provider.colorTheme == theme;
+        final fgColor = Color(data.fgColor);
+        final bgColor = Color(data.bgColor);
+
+        return GestureDetector(
+          onTap: () => provider.updateColorTheme(theme),
+          child: Container(
+            width: 90 * scale,
+            height: 70 * scale,
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(8 * scale),
+              border: Border.all(
+                color: isActive ? Colors.yellow : Colors.grey.shade600,
+                width: isActive ? 3 * scale : 1,
+              ),
+            ),
+            child: Stack(
+              children: [
+                Center(
+                  child: Text(
+                    'Aa',
+                    style: TextStyle(
+                      color: fgColor,
+                      fontSize: 22 * scale,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (isActive)
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: Icon(Icons.check_circle,
+                        color: Colors.yellow, size: 16 * scale),
+                  ),
+                Positioned(
+                  bottom: 2 * scale,
+                  left: 0,
+                  right: 0,
+                  child: Text(
+                    data.name,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: fgColor,
+                      fontSize: 8 * scale,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
 }
 
 class _InvertTile extends StatelessWidget {
@@ -235,11 +310,11 @@ class _InvertTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(Icons.invert_colors, size: 28 * scale),
         title: Text(
-          'Renk Inversiyonu',
+          'Renk İnversiyonu',
           style: TextStyle(fontSize: 15 * scale, fontWeight: FontWeight.bold),
         ),
         subtitle: Text(
-          'Siyah-beyaz renkleri tersine cevirir',
+          'Siyah-beyaz renkleri tersine çevirir',
           style: TextStyle(fontSize: 12 * scale),
         ),
         trailing: Switch(

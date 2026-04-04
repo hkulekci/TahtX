@@ -17,13 +17,17 @@ class _VideoViewerState extends State<VideoViewer> {
   Player? _player;
   VideoController? _videoController;
   String? _currentUrl;
-  final TransformationController _transformController =
-      TransformationController();
+
+  // Manual zoom/pan state
+  double _scale = 1.0;
+  double _prevScale = 1.0;
+  Offset _offset = Offset.zero;
+  Offset _prevOffset = Offset.zero;
+  Offset _focalPoint = Offset.zero;
 
   @override
   void dispose() {
     _player?.dispose();
-    _transformController.dispose();
     super.dispose();
   }
 
@@ -43,7 +47,25 @@ class _VideoViewerState extends State<VideoViewer> {
       ),
     );
 
-    _player!.open(Media(url));
+    // Low-latency RTSP: pass mpv options via Media extras
+    _player!.open(
+      Media(url, extras: {
+        'demuxer-lavf-o': 'fflags=+nobuffer+fastseek',
+        'demuxer-lavf-analyzeduration': '0',
+        'demuxer-lavf-probesize': '500000',
+      }),
+    );
+
+    // Set mpv properties via platform interface for low-latency
+    final platform = _player!.platform;
+    if (platform != null) {
+      (platform as dynamic).setProperty('profile', 'low-latency');
+      (platform as dynamic).setProperty('cache', 'no');
+      (platform as dynamic).setProperty('cache-pause', 'no');
+      (platform as dynamic).setProperty('rtsp-transport', 'tcp');
+      (platform as dynamic).setProperty('untimed', 'yes');
+      (platform as dynamic).setProperty('framedrop', 'vo');
+    }
     _currentUrl = url;
 
     if (mounted) setState(() {});
@@ -54,7 +76,6 @@ class _VideoViewerState extends State<VideoViewer> {
     final cameraProvider = context.watch<CameraProvider>();
     final settingsProvider = context.watch<SettingsProvider>();
     final filters = settingsProvider.filterSettings;
-    final crop = settingsProvider.cropRegion;
 
     if (!cameraProvider.isConnected || cameraProvider.streamUrl == null) {
       return _buildPlaceholder(cameraProvider);
@@ -70,59 +91,159 @@ class _VideoViewerState extends State<VideoViewer> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    Widget player = Video(
-      controller: _videoController!,
-      fill: Colors.black,
-    );
+    final colorTheme = settingsProvider.colorTheme;
+    final themeData = ColorThemeData.themes[colorTheme];
 
-    // Apply contrast/brightness via ColorFiltered matrix
+    // Build combined color matrix: contrast/brightness + color theme
+    List<double>? colorMatrix;
+
+    // Color theme matrix
+    if (themeData?.matrix != null) {
+      colorMatrix = themeData!.matrix;
+    }
+
+    // Contrast/brightness matrix
     if (filters.contrast != 1.0 || filters.brightness != 1.0) {
       final c = filters.contrast;
       final b = (filters.brightness - 1.0) * 255;
-      player = ColorFiltered(
-        colorFilter: ColorFilter.matrix(<double>[
-          c, 0, 0, 0, b,
-          0, c, 0, 0, b,
-          0, 0, c, 0, b,
-          0, 0, 0, 1, 0,
-        ]),
-        child: player,
-      );
+      final cbMatrix = <double>[
+        c, 0, 0, 0, b,
+        0, c, 0, 0, b,
+        0, 0, c, 0, b,
+        0, 0, 0, 1, 0,
+      ];
+      colorMatrix = colorMatrix != null
+          ? _multiplyColorMatrix(colorMatrix, cbMatrix)
+          : cbMatrix;
     }
 
-    // Apply color inversion
+    // Inversion matrix
     if (filters.inverted) {
+      const invMatrix = <double>[
+        -1, 0, 0, 0, 255,
+        0, -1, 0, 0, 255,
+        0, 0, -1, 0, 255,
+        0, 0, 0, 1, 0,
+      ];
+      colorMatrix = colorMatrix != null
+          ? _multiplyColorMatrix(colorMatrix, invMatrix)
+          : invMatrix;
+    }
+
+    // Video widget - use wrapInView:false to avoid platform view issues
+    Widget player = Video(
+      controller: _videoController!,
+      fill: Colors.black,
+      controls: NoVideoControls,
+    );
+
+    // Apply combined color filter
+    if (colorMatrix != null) {
       player = ColorFiltered(
-        colorFilter: const ColorFilter.matrix(<double>[
-          -1, 0, 0, 0, 255,
-          0, -1, 0, 0, 255,
-          0, 0, -1, 0, 255,
-          0, 0, 0, 1, 0,
-        ]),
+        colorFilter: ColorFilter.matrix(colorMatrix),
         child: player,
       );
     }
 
-    // Apply perspective crop if active - fit without stretching
-    if (crop.isActive) {
-      player = _PerspectiveCropWidget(crop: crop, child: player);
-    }
+    // Stack: video + gesture layer on top for zoom/pan
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewW = constraints.maxWidth;
+        final viewH = constraints.maxHeight;
+        final scaledW = viewW * _scale;
+        final scaledH = viewH * _scale;
 
-    // Wrap with InteractiveViewer for pinch-to-zoom and pan
-    return GestureDetector(
-      onDoubleTap: () {
-        // Double tap to reset zoom
-        _transformController.value = Matrix4.identity();
+        // Clamp offset so video always covers the screen
+        Offset clampOffset(Offset off, double s) {
+          final maxOffX = 0.0;
+          final minOffX = viewW - viewW * s;
+          final maxOffY = 0.0;
+          final minOffY = viewH - viewH * s;
+          return Offset(
+            off.dx.clamp(minOffX, maxOffX),
+            off.dy.clamp(minOffY, maxOffY),
+          );
+        }
+
+        final clampedOffset = clampOffset(_offset, _scale);
+
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            // Video positioned with zoom offset and scale
+            Positioned(
+              left: clampedOffset.dx,
+              top: clampedOffset.dy,
+              width: scaledW,
+              height: scaledH,
+              child: player,
+            ),
+            // Gesture capture layer
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onScaleStart: (details) {
+                  _prevScale = _scale;
+                  _prevOffset = clampedOffset;
+                  _focalPoint = details.focalPoint;
+                },
+                onScaleUpdate: (details) {
+                  setState(() {
+                    // Min scale 1.0 = no zoom out
+                    final newScale =
+                        (_prevScale * details.scale).clamp(1.0, 10.0);
+                    // Zoom relative to focal point
+                    final focalRatio = newScale / _prevScale;
+                    final newOffsetX = _focalPoint.dx -
+                        focalRatio * (_focalPoint.dx - _prevOffset.dx);
+                    final newOffsetY = _focalPoint.dy -
+                        focalRatio * (_focalPoint.dy - _prevOffset.dy);
+
+                    _scale = newScale;
+                    final rawOffset = Offset(newOffsetX, newOffsetY) +
+                        (details.focalPoint - _focalPoint);
+                    _offset = clampOffset(rawOffset, _scale);
+                  });
+                },
+                onDoubleTap: () {
+                  setState(() {
+                    if (_scale > 1.1) {
+                      _scale = 1.0;
+                      _offset = Offset.zero;
+                    } else {
+                      _scale = 3.0;
+                      _offset = clampOffset(
+                        Offset(
+                          -viewW * (_scale - 1) / 2,
+                          -viewH * (_scale - 1) / 2,
+                        ),
+                        _scale,
+                      );
+                    }
+                  });
+                },
+              ),
+            ),
+          ],
+        );
       },
-      child: InteractiveViewer(
-        transformationController: _transformController,
-        minScale: 0.5,
-        maxScale: 8.0,
-        panEnabled: true,
-        scaleEnabled: true,
-        child: player,
-      ),
     );
+  }
+
+  /// Multiply two 4x5 color matrices (row-major, 4 rows x 5 cols)
+  List<double> _multiplyColorMatrix(List<double> a, List<double> b) {
+    final result = List<double>.filled(20, 0);
+    for (int row = 0; row < 4; row++) {
+      for (int col = 0; col < 5; col++) {
+        double sum = 0;
+        for (int k = 0; k < 4; k++) {
+          sum += a[row * 5 + k] * b[k * 5 + col];
+        }
+        if (col == 4) sum += a[row * 5 + 4]; // add translation
+        result[row * 5 + col] = sum;
+      }
+    }
+    return result;
   }
 
   Widget _buildPlaceholder(CameraProvider provider) {
@@ -135,7 +256,7 @@ class _VideoViewerState extends State<VideoViewer> {
     switch (provider.state) {
       case CameraConnectionState.disconnected:
         icon = Icons.videocam_off;
-        message = 'Kameraya baglanmak icin\n"Baglan" butonuna basin';
+        message = 'Kameraya bağlanmak için\n"Bağlan" butonuna basın';
         color = Colors.grey;
       case CameraConnectionState.connecting:
         return const Center(
@@ -144,7 +265,7 @@ class _VideoViewerState extends State<VideoViewer> {
             children: [
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text('Kameraya baglaniyor...'),
+              Text('Kameraya bağlanıyor...'),
             ],
           ),
         );
@@ -154,7 +275,7 @@ class _VideoViewerState extends State<VideoViewer> {
         color = Colors.red;
       case CameraConnectionState.connected:
         icon = Icons.videocam;
-        message = 'Baglanti kuruldu';
+        message = 'Bağlantı kuruldu';
         color = Colors.green;
     }
 

@@ -23,7 +23,7 @@ class CameraProvider extends ChangeNotifier {
   Future<void> connect(CameraSettings settings) async {
     if (!settings.isValid && settings.manualRtspUrl == null) {
       _state = CameraConnectionState.error;
-      _errorMessage = 'Kamera ayarlari eksik';
+      _errorMessage = 'Kamera ayarları eksik';
       notifyListeners();
       return;
     }
@@ -58,7 +58,7 @@ class CameraProvider extends ChangeNotifier {
       _streamUrl = null;
     } catch (e) {
       _state = CameraConnectionState.error;
-      _errorMessage = 'Baglanti hatasi: $e';
+      _errorMessage = 'Bağlantı hatası: $e';
       _streamUrl = null;
     }
 
@@ -79,7 +79,7 @@ class CameraProvider extends ChangeNotifier {
       _errorMessage = null;
     } catch (e) {
       _state = CameraConnectionState.error;
-      _errorMessage = 'Baglanti hatasi: $e';
+      _errorMessage = 'Bağlantı hatası: $e';
       _streamUrl = null;
     }
 

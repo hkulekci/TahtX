@@ -14,6 +14,7 @@ class SettingsProvider extends ChangeNotifier {
   CameraSettings get cameraSettings => _cameraSettings;
   ImageFilterSettings get filterSettings => _appSettings.filterSettings;
   CropRegion get cropRegion => _appSettings.cropRegion;
+  ColorTheme get colorTheme => _appSettings.colorTheme;
   UiSize get uiSize => _appSettings.uiSize;
   double get scaleFactor => _appSettings.scaleFactor;
 
@@ -72,6 +73,12 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> toggleInverted() async {
     await updateFilterSettings(
         filterSettings.copyWith(inverted: !filterSettings.inverted));
+  }
+
+  Future<void> updateColorTheme(ColorTheme theme) async {
+    _appSettings = _appSettings.copyWith(colorTheme: theme);
+    await _service.saveAppSettings(_appSettings);
+    notifyListeners();
   }
 
   Future<void> updateCropRegion(CropRegion region) async {

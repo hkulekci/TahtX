@@ -102,13 +102,13 @@ class _HomeScreenState extends State<HomeScreen> {
           _menuItem(
             'connect',
             cameraProvider.isConnected ? Icons.videocam_off : Icons.videocam,
-            cameraProvider.isConnected ? 'Baglanti Kes' : 'Baglan',
+            cameraProvider.isConnected ? 'Bağlantı Kes' : 'Bağlan',
             scale,
             iconColor: cameraProvider.isConnected ? Colors.green : null,
           ),
           const PopupMenuDivider(),
           _menuItem('filters', Icons.tune, 'Filtreler', scale),
-          _menuItem('crop', Icons.crop, 'Bolge Sec', scale,
+          _menuItem('crop', Icons.crop, 'Bölge Seç', scale,
               iconColor: settingsProvider.cropRegion.isActive
                   ? Colors.yellow
                   : null),
