@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -18,20 +19,29 @@ class _VideoViewerState extends State<VideoViewer> {
   VideoController? _videoController;
   String? _currentUrl;
 
-  // Manual zoom/pan state
   double _scale = 1.0;
   double _prevScale = 1.0;
   Offset _offset = Offset.zero;
   Offset _prevOffset = Offset.zero;
   Offset _focalPoint = Offset.zero;
 
+  CropRegion? _appliedCrop;
+  StreamSubscription? _widthSub;
+  StreamSubscription? _heightSub;
+  int _videoWidth = 0;
+  int _videoHeight = 0;
+
   @override
   void dispose() {
+    _widthSub?.cancel();
+    _heightSub?.cancel();
     _player?.dispose();
     super.dispose();
   }
 
   void _initPlayer(String url) {
+    _widthSub?.cancel();
+    _heightSub?.cancel();
     _player?.dispose();
 
     _player = Player(
@@ -47,7 +57,20 @@ class _VideoViewerState extends State<VideoViewer> {
       ),
     );
 
-    // Low-latency RTSP: pass mpv options via Media extras
+    // Listen for video dimensions to apply crop
+    _widthSub = _player!.stream.width.listen((w) {
+      if (w != null && w != _videoWidth) {
+        _videoWidth = w;
+        _reapplyCrop();
+      }
+    });
+    _heightSub = _player!.stream.height.listen((h) {
+      if (h != null && h != _videoHeight) {
+        _videoHeight = h;
+        _reapplyCrop();
+      }
+    });
+
     _player!.open(
       Media(url, extras: {
         'demuxer-lavf-o': 'fflags=+nobuffer+fastseek',
@@ -56,7 +79,6 @@ class _VideoViewerState extends State<VideoViewer> {
       }),
     );
 
-    // Set mpv properties via platform interface for low-latency
     final platform = _player!.platform;
     if (platform != null) {
       (platform as dynamic).setProperty('profile', 'low-latency');
@@ -66,9 +88,55 @@ class _VideoViewerState extends State<VideoViewer> {
       (platform as dynamic).setProperty('untimed', 'yes');
       (platform as dynamic).setProperty('framedrop', 'vo');
     }
-    _currentUrl = url;
 
+    _currentUrl = url;
+    _appliedCrop = null;
     if (mounted) setState(() {});
+  }
+
+  /// Apply mpv crop filter based on CropRegion
+  void _applyCropFilter(CropRegion crop) {
+    if (_player == null) return;
+    final platform = _player!.platform;
+    if (platform == null) return;
+
+    if (!crop.isActive) {
+      // Remove crop filter
+      (platform as dynamic).setProperty('vf', '');
+      _appliedCrop = crop;
+      return;
+    }
+
+    if (_videoWidth <= 0 || _videoHeight <= 0) return;
+
+    // Calculate bounding box from 4 corners
+    final minX = [crop.tlX, crop.trX, crop.blX, crop.brX]
+        .reduce((a, b) => a < b ? a : b);
+    final maxX = [crop.tlX, crop.trX, crop.blX, crop.brX]
+        .reduce((a, b) => a > b ? a : b);
+    final minY = [crop.tlY, crop.trY, crop.blY, crop.brY]
+        .reduce((a, b) => a < b ? a : b);
+    final maxY = [crop.tlY, crop.trY, crop.blY, crop.brY]
+        .reduce((a, b) => a > b ? a : b);
+
+    // Convert to pixel coordinates
+    final x = (minX * _videoWidth).round();
+    final y = (minY * _videoHeight).round();
+    final w = ((maxX - minX) * _videoWidth).round();
+    final h = ((maxY - minY) * _videoHeight).round();
+
+    if (w < 10 || h < 10) return;
+
+    // Apply mpv crop video filter: crop=w:h:x:y
+    final cropFilter = 'crop=$w:$h:$x:$y';
+    (platform as dynamic).setProperty('vf', cropFilter);
+    _appliedCrop = crop;
+  }
+
+  void _reapplyCrop() {
+    if (_appliedCrop != null && _appliedCrop!.isActive) {
+      _applyCropFilter(_appliedCrop!);
+    }
   }
 
   @override
@@ -76,13 +144,14 @@ class _VideoViewerState extends State<VideoViewer> {
     final cameraProvider = context.watch<CameraProvider>();
     final settingsProvider = context.watch<SettingsProvider>();
     final filters = settingsProvider.filterSettings;
+    final colorTheme = settingsProvider.colorTheme;
+    final crop = settingsProvider.cropRegion;
 
     if (!cameraProvider.isConnected || cameraProvider.streamUrl == null) {
       return _buildPlaceholder(cameraProvider);
     }
 
     final url = cameraProvider.streamUrl!;
-
     if (_currentUrl != url) {
       _initPlayer(url);
     }
@@ -91,18 +160,20 @@ class _VideoViewerState extends State<VideoViewer> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final colorTheme = settingsProvider.colorTheme;
-    final themeData = ColorThemeData.themes[colorTheme];
+    // Apply crop if changed
+    if (_appliedCrop != crop) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _applyCropFilter(crop);
+      });
+    }
 
-    // Build combined color matrix: contrast/brightness + color theme
+    final themeData = ColorThemeData.themes[colorTheme];
     List<double>? colorMatrix;
 
-    // Color theme matrix
     if (themeData?.matrix != null) {
       colorMatrix = themeData!.matrix;
     }
 
-    // Contrast/brightness matrix
     if (filters.contrast != 1.0 || filters.brightness != 1.0) {
       final c = filters.contrast;
       final b = (filters.brightness - 1.0) * 255;
@@ -117,7 +188,6 @@ class _VideoViewerState extends State<VideoViewer> {
           : cbMatrix;
     }
 
-    // Inversion matrix
     if (filters.inverted) {
       const invMatrix = <double>[
         -1, 0, 0, 0, 255,
@@ -130,14 +200,12 @@ class _VideoViewerState extends State<VideoViewer> {
           : invMatrix;
     }
 
-    // Video widget - use wrapInView:false to avoid platform view issues
     Widget player = Video(
       controller: _videoController!,
       fill: Colors.black,
       controls: NoVideoControls,
     );
 
-    // Apply combined color filter
     if (colorMatrix != null) {
       player = ColorFiltered(
         colorFilter: ColorFilter.matrix(colorMatrix),
@@ -145,7 +213,6 @@ class _VideoViewerState extends State<VideoViewer> {
       );
     }
 
-    // Stack: video + gesture layer on top for zoom/pan
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewW = constraints.maxWidth;
@@ -153,15 +220,10 @@ class _VideoViewerState extends State<VideoViewer> {
         final scaledW = viewW * _scale;
         final scaledH = viewH * _scale;
 
-        // Clamp offset so video always covers the screen
         Offset clampOffset(Offset off, double s) {
-          final maxOffX = 0.0;
-          final minOffX = viewW - viewW * s;
-          final maxOffY = 0.0;
-          final minOffY = viewH - viewH * s;
           return Offset(
-            off.dx.clamp(minOffX, maxOffX),
-            off.dy.clamp(minOffY, maxOffY),
+            off.dx.clamp(viewW - viewW * s, 0.0),
+            off.dy.clamp(viewH - viewH * s, 0.0),
           );
         }
 
@@ -170,7 +232,6 @@ class _VideoViewerState extends State<VideoViewer> {
         return Stack(
           clipBehavior: Clip.hardEdge,
           children: [
-            // Video positioned with zoom offset and scale
             Positioned(
               left: clampedOffset.dx,
               top: clampedOffset.dy,
@@ -178,7 +239,6 @@ class _VideoViewerState extends State<VideoViewer> {
               height: scaledH,
               child: player,
             ),
-            // Gesture capture layer
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -189,10 +249,8 @@ class _VideoViewerState extends State<VideoViewer> {
                 },
                 onScaleUpdate: (details) {
                   setState(() {
-                    // Min scale 1.0 = no zoom out
                     final newScale =
                         (_prevScale * details.scale).clamp(1.0, 10.0);
-                    // Zoom relative to focal point
                     final focalRatio = newScale / _prevScale;
                     final newOffsetX = _focalPoint.dx -
                         focalRatio * (_focalPoint.dx - _prevOffset.dx);
@@ -230,7 +288,6 @@ class _VideoViewerState extends State<VideoViewer> {
     );
   }
 
-  /// Multiply two 4x5 color matrices (row-major, 4 rows x 5 cols)
   List<double> _multiplyColorMatrix(List<double> a, List<double> b) {
     final result = List<double>.filled(20, 0);
     for (int row = 0; row < 4; row++) {
@@ -239,7 +296,7 @@ class _VideoViewerState extends State<VideoViewer> {
         for (int k = 0; k < 4; k++) {
           sum += a[row * 5 + k] * b[k * 5 + col];
         }
-        if (col == 4) sum += a[row * 5 + 4]; // add translation
+        if (col == 4) sum += a[row * 5 + 4];
         result[row * 5 + col] = sum;
       }
     }
@@ -296,152 +353,5 @@ class _VideoViewerState extends State<VideoViewer> {
         ],
       ),
     );
-  }
-}
-
-/// Applies perspective transform and fits the result without stretching.
-class _PerspectiveCropWidget extends StatefulWidget {
-  final CropRegion crop;
-  final Widget child;
-
-  const _PerspectiveCropWidget({required this.crop, required this.child});
-
-  @override
-  State<_PerspectiveCropWidget> createState() => _PerspectiveCropWidgetState();
-}
-
-class _PerspectiveCropWidgetState extends State<_PerspectiveCropWidget> {
-  final GlobalKey _key = GlobalKey();
-  Size? _size;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureSize());
-  }
-
-  void _measureSize() {
-    final box = _key.currentContext?.findRenderObject() as RenderBox?;
-    if (box != null && box.hasSize) {
-      final newSize = box.size;
-      if (_size != newSize) {
-        setState(() => _size = newSize);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_size == null) {
-      return KeyedSubtree(key: _key, child: widget.child);
-    }
-
-    final w = _size!.width;
-    final h = _size!.height;
-    final crop = widget.crop;
-
-    final srcTL = Offset(crop.tlX * w, crop.tlY * h);
-    final srcTR = Offset(crop.trX * w, crop.trY * h);
-    final srcBL = Offset(crop.blX * w, crop.blY * h);
-    final srcBR = Offset(crop.brX * w, crop.brY * h);
-
-    // Compute crop region dimensions to preserve aspect ratio
-    final cropWidth = ((srcTR - srcTL).distance + (srcBR - srcBL).distance) / 2;
-    final cropHeight = ((srcBL - srcTL).distance + (srcBR - srcTR).distance) / 2;
-
-    if (cropWidth < 1 || cropHeight < 1) return widget.child;
-
-    final cropAspect = cropWidth / cropHeight;
-    final screenAspect = w / h;
-
-    // Fit: scale to fill without stretching
-    double destW, destH, offsetX, offsetY;
-    if (cropAspect > screenAspect) {
-      // Crop is wider than screen -> fit to width
-      destW = w;
-      destH = w / cropAspect;
-      offsetX = 0;
-      offsetY = (h - destH) / 2;
-    } else {
-      // Crop is taller than screen -> fit to height
-      destH = h;
-      destW = h * cropAspect;
-      offsetX = (w - destW) / 2;
-      offsetY = 0;
-    }
-
-    final homography = _computeHomography(
-      srcTL, srcTR, srcBR, srcBL,
-      Offset(offsetX, offsetY),
-      Offset(offsetX + destW, offsetY),
-      Offset(offsetX + destW, offsetY + destH),
-      Offset(offsetX, offsetY + destH),
-    );
-
-    return ClipRect(
-      child: Transform(
-        transform: homography,
-        alignment: Alignment.topLeft,
-        child: widget.child,
-      ),
-    );
-  }
-
-  Matrix4 _computeHomography(
-    Offset s0, Offset s1, Offset s2, Offset s3,
-    Offset d0, Offset d1, Offset d2, Offset d3,
-  ) {
-    final a = _quadToSquare(s0, s1, s2, s3);
-    final b = _squareToQuad(d0, d1, d2, d3);
-    final hh = _mul3x3(b, a);
-
-    return Matrix4(
-      hh[0], hh[3], 0, hh[6],
-      hh[1], hh[4], 0, hh[7],
-      0,     0,     1, 0,
-      hh[2], hh[5], 0, hh[8],
-    );
-  }
-
-  List<double> _squareToQuad(Offset p0, Offset p1, Offset p2, Offset p3) {
-    final dx1 = p1.dx - p2.dx;
-    final dx2 = p3.dx - p2.dx;
-    final dx3 = p0.dx - p1.dx + p2.dx - p3.dx;
-    final dy1 = p1.dy - p2.dy;
-    final dy2 = p3.dy - p2.dy;
-    final dy3 = p0.dy - p1.dy + p2.dy - p3.dy;
-
-    final denom = dx1 * dy2 - dx2 * dy1;
-    if (denom.abs() < 1e-10) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
-
-    final g = (dx3 * dy2 - dx2 * dy3) / denom;
-    final h = (dx1 * dy3 - dx3 * dy1) / denom;
-
-    return [
-      p1.dx - p0.dx + g * p1.dx,
-      p3.dx - p0.dx + h * p3.dx,
-      p0.dx,
-      p1.dy - p0.dy + g * p1.dy,
-      p3.dy - p0.dy + h * p3.dy,
-      p0.dy,
-      g, h, 1.0,
-    ];
-  }
-
-  List<double> _quadToSquare(Offset p0, Offset p1, Offset p2, Offset p3) {
-    final s = _squareToQuad(p0, p1, p2, p3);
-    return [
-      s[4]*s[8]-s[5]*s[7], s[2]*s[7]-s[1]*s[8], s[1]*s[5]-s[2]*s[4],
-      s[5]*s[6]-s[3]*s[8], s[0]*s[8]-s[2]*s[6], s[2]*s[3]-s[0]*s[5],
-      s[3]*s[7]-s[4]*s[6], s[1]*s[6]-s[0]*s[7], s[0]*s[4]-s[1]*s[3],
-    ];
-  }
-
-  List<double> _mul3x3(List<double> a, List<double> b) {
-    return [
-      a[0]*b[0]+a[1]*b[3]+a[2]*b[6], a[0]*b[1]+a[1]*b[4]+a[2]*b[7], a[0]*b[2]+a[1]*b[5]+a[2]*b[8],
-      a[3]*b[0]+a[4]*b[3]+a[5]*b[6], a[3]*b[1]+a[4]*b[4]+a[5]*b[7], a[3]*b[2]+a[4]*b[5]+a[5]*b[8],
-      a[6]*b[0]+a[7]*b[3]+a[8]*b[6], a[6]*b[1]+a[7]*b[4]+a[8]*b[7], a[6]*b[2]+a[7]*b[5]+a[8]*b[8],
-    ];
   }
 }

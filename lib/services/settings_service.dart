@@ -12,6 +12,7 @@ class SettingsService {
   static const _sharpnessKey = 'filter_sharpness';
   static const _hueKey = 'filter_hue';
   static const _invertedKey = 'filter_inverted';
+  static const _textEnhanceKey = 'filter_text_enhance';
   static const _cropKey = 'crop_region';
   static const _colorThemeKey = 'color_theme';
 
@@ -39,6 +40,7 @@ class SettingsService {
     await _prefs.setDouble(_sharpnessKey, settings.filterSettings.sharpness);
     await _prefs.setDouble(_hueKey, settings.filterSettings.hue);
     await _prefs.setBool(_invertedKey, settings.filterSettings.inverted);
+    await _prefs.setDouble(_textEnhanceKey, settings.filterSettings.textEnhance);
     final c = settings.cropRegion;
     await _prefs.setInt(_colorThemeKey, settings.colorTheme.index);
     await _prefs.setString(_cropKey, jsonEncode([
@@ -58,6 +60,7 @@ class SettingsService {
         sharpness: _prefs.getDouble(_sharpnessKey) ?? 0.0,
         hue: _prefs.getDouble(_hueKey) ?? 0.0,
         inverted: _prefs.getBool(_invertedKey) ?? false,
+        textEnhance: _prefs.getDouble(_textEnhanceKey) ?? 0.0,
       ),
       cropRegion: _loadCropRegion(),
       colorTheme: ColorTheme.values[

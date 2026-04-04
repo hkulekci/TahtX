@@ -70,6 +70,10 @@ class SettingsProvider extends ChangeNotifier {
     await updateFilterSettings(filterSettings.copyWith(hue: value));
   }
 
+  Future<void> updateTextEnhance(double value) async {
+    await updateFilterSettings(filterSettings.copyWith(textEnhance: value));
+  }
+
   Future<void> toggleInverted() async {
     await updateFilterSettings(
         filterSettings.copyWith(inverted: !filterSettings.inverted));

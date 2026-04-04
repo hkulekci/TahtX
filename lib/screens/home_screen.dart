@@ -16,6 +16,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _showCropSelector = false;
+  bool _menuOpen = false;
   bool _autoConnectAttempted = false;
 
   @override
@@ -24,7 +25,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final settingsProvider = context.watch<SettingsProvider>();
     final scale = settingsProvider.scaleFactor;
 
-    // Auto-connect on first build if settings exist
     if (!_autoConnectAttempted) {
       _autoConnectAttempted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -35,28 +35,33 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // Video fills entire screen
-          const Positioned.fill(
-            child: VideoViewer(),
-          ),
-          // Crop selector overlay
+          const Positioned.fill(child: VideoViewer()),
           if (_showCropSelector)
             Positioned.fill(
               child: CropSelector(
                 onDone: () => setState(() => _showCropSelector = false),
               ),
             ),
-          // Menu button at top right
+          // Right edge: toggle button + menu panel flush to edge
           Positioned(
             top: 0,
             right: 0,
+            bottom: 0,
             child: SafeArea(
-              bottom: false,
-              child: _buildMenuButton(
-                  cameraProvider, settingsProvider, scale),
+              left: false,
+              right: false,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildToggleButton(cameraProvider, scale),
+                  if (_menuOpen)
+                    _buildMenuPanel(cameraProvider, settingsProvider, scale),
+                ],
+              ),
             ),
           ),
-          // Connection status indicator at top left
+          // Connection status
           if (cameraProvider.state == CameraConnectionState.connecting)
             Positioned(
               top: 0,
@@ -83,72 +88,143 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildMenuButton(
+  Widget _buildToggleButton(CameraProvider cameraProvider, double scale) {
+    return GestureDetector(
+      onTap: () => setState(() => _menuOpen = !_menuOpen),
+      child: Container(
+        margin: EdgeInsets.only(top: 8 * scale),
+        padding: EdgeInsets.symmetric(
+          vertical: 12 * scale,
+          horizontal: 6 * scale,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _menuOpen ? Icons.chevron_left : Icons.chevron_right,
+              color: Colors.white,
+              size: 24 * scale,
+            ),
+            if (!_menuOpen && cameraProvider.isConnected)
+              Padding(
+                padding: EdgeInsets.only(top: 4 * scale),
+                child: Icon(Icons.circle,
+                    color: Colors.green, size: 10 * scale),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMenuPanel(
     CameraProvider cameraProvider,
     SettingsProvider settingsProvider,
     double scale,
   ) {
     return Container(
-      margin: EdgeInsets.all(8 * scale),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
+      margin: EdgeInsets.only(top: 8 * scale),
+      padding: EdgeInsets.symmetric(
+        vertical: 8 * scale,
+        horizontal: 4 * scale,
       ),
-      child: PopupMenuButton<String>(
-        icon: Icon(Icons.menu, color: Colors.white, size: 28 * scale),
-        offset: Offset(0, 48 * scale),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        itemBuilder: (context) => [
-          _menuItem(
-            'connect',
-            cameraProvider.isConnected ? Icons.videocam_off : Icons.videocam,
-            cameraProvider.isConnected ? 'Bağlantı Kes' : 'Bağlan',
-            scale,
-            iconColor: cameraProvider.isConnected ? Colors.green : null,
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(12),
+          bottomLeft: Radius.circular(12),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _menuButton(
+            icon: cameraProvider.isConnected
+                ? Icons.videocam_off
+                : Icons.videocam,
+            label: cameraProvider.isConnected ? 'Kes' : 'Bağlan',
+            scale: scale,
+            color: cameraProvider.isConnected ? Colors.green : Colors.white,
+            onTap: () => _handleConnect(cameraProvider, settingsProvider),
           ),
-          const PopupMenuDivider(),
-          _menuItem('filters', Icons.tune, 'Filtreler', scale),
-          _menuItem('crop', Icons.crop, 'Bölge Seç', scale,
-              iconColor: settingsProvider.cropRegion.isActive
-                  ? Colors.yellow
-                  : null),
-          const PopupMenuDivider(),
-          _menuItem('settings', Icons.settings, 'Ayarlar', scale),
-        ],
-        onSelected: (value) {
-          switch (value) {
-            case 'connect':
-              _handleConnect(cameraProvider, settingsProvider);
-            case 'filters':
-              _showFilterSheet(context);
-            case 'crop':
-              setState(() => _showCropSelector = !_showCropSelector);
-            case 'settings':
+          _menuDivider(scale),
+          _menuButton(
+            icon: Icons.tune,
+            label: 'Filtreler',
+            scale: scale,
+            onTap: () => _showFilterSheet(context),
+          ),
+          _menuButton(
+            icon: Icons.crop,
+            label: 'Bölge',
+            scale: scale,
+            color: settingsProvider.cropRegion.isActive
+                ? Colors.yellow
+                : Colors.white,
+            onTap: () =>
+                setState(() => _showCropSelector = !_showCropSelector),
+          ),
+          _menuDivider(scale),
+          _menuButton(
+            icon: Icons.settings,
+            label: 'Ayarlar',
+            scale: scale,
+            onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SettingsScreen()),
               );
-          }
-        },
+            },
+          ),
+        ],
       ),
     );
   }
 
-  PopupMenuItem<String> _menuItem(
-    String value,
-    IconData icon,
-    String label,
-    double scale, {
-    Color? iconColor,
+  Widget _menuButton({
+    required IconData icon,
+    required String label,
+    required double scale,
+    required VoidCallback onTap,
+    Color color = Colors.white,
   }) {
-    return PopupMenuItem(
-      value: value,
-      child: Row(
-        children: [
-          Icon(icon, size: 22 * scale, color: iconColor),
-          SizedBox(width: 12 * scale),
-          Text(label, style: TextStyle(fontSize: 15 * scale)),
-        ],
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          vertical: 8 * scale,
+          horizontal: 10 * scale,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 24 * scale),
+            SizedBox(height: 2 * scale),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 10 * scale,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _menuDivider(double scale) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 4 * scale),
+      child: Container(
+        width: 30 * scale,
+        height: 1,
+        color: Colors.grey.shade600,
       ),
     );
   }

@@ -15,6 +15,8 @@ enum ColorTheme {
   sepiaDark,      // Warm sepia dark
   redFilter,      // Red channel only
   highContrastBW, // High contrast black/white
+  binaryBW,       // Binary black on white (crisp text)
+  binaryWB,       // Binary white on black (crisp text inverted)
 }
 
 class ColorThemeData {
@@ -146,6 +148,30 @@ class ColorThemeData {
         0, 0, 0, 1, 0,
       ],
     ),
+    ColorTheme.binaryBW: ColorThemeData(
+      name: 'Siyah Yazı',
+      fgColor: 0xFF000000,
+      bgColor: 0xFFFFFFFF,
+      // Aggressive binarization: push to pure B&W
+      matrix: [
+        5, 5, 5, 0, -900,
+        5, 5, 5, 0, -900,
+        5, 5, 5, 0, -900,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    ColorTheme.binaryWB: ColorThemeData(
+      name: 'Beyaz Yazı',
+      fgColor: 0xFFFFFFFF,
+      bgColor: 0xFF000000,
+      // Inverted aggressive binarization: white text on black
+      matrix: [
+        -5, -5, -5, 0, 900,
+        -5, -5, -5, 0, 900,
+        -5, -5, -5, 0, 900,
+        0, 0, 0, 1, 0,
+      ],
+    ),
   };
 }
 
@@ -155,6 +181,7 @@ class ImageFilterSettings {
   final double sharpness;
   final double hue;
   final bool inverted;
+  final double textEnhance; // 0.0 = off, 1.0-3.0 = dilate radius for text thickening
 
   const ImageFilterSettings({
     this.contrast = 1.0,
@@ -162,6 +189,7 @@ class ImageFilterSettings {
     this.sharpness = 0.0,
     this.hue = 0.0,
     this.inverted = false,
+    this.textEnhance = 0.0,
   });
 
   ImageFilterSettings copyWith({
@@ -170,6 +198,7 @@ class ImageFilterSettings {
     double? sharpness,
     double? hue,
     bool? inverted,
+    double? textEnhance,
   }) {
     return ImageFilterSettings(
       contrast: contrast ?? this.contrast,
@@ -177,6 +206,7 @@ class ImageFilterSettings {
       sharpness: sharpness ?? this.sharpness,
       hue: hue ?? this.hue,
       inverted: inverted ?? this.inverted,
+      textEnhance: textEnhance ?? this.textEnhance,
     );
   }
 
@@ -236,6 +266,18 @@ class CropRegion {
       brX != 1 || brY != 1;
 
   static const CropRegion none = CropRegion();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CropRegion &&
+          tlX == other.tlX && tlY == other.tlY &&
+          trX == other.trX && trY == other.trY &&
+          blX == other.blX && blY == other.blY &&
+          brX == other.brX && brY == other.brY;
+
+  @override
+  int get hashCode => Object.hash(tlX, tlY, trX, trY, blX, blY, brX, brY);
 }
 
 class AppSettings {
