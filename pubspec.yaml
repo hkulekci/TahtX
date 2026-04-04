@@ -1,0 +1,28 @@
+name: tahtapp
+description: "Az goren cocuklar icin tahta goruntuleme uygulamasi"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  flutter_vlc_player: ^7.4.2
+  xml: ^6.3.0
+  http: ^1.2.0
+  crypto: ^3.0.3
+  shared_preferences: ^2.2.2
+  provider: ^6.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
