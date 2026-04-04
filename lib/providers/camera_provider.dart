@@ -40,6 +40,7 @@ class CameraProvider extends ChangeNotifier {
 
     _state = CameraConnectionState.connecting;
     _errorMessage = null;
+    _onvifService.resetCache();
     notifyListeners();
 
     try {

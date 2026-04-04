@@ -68,60 +68,53 @@ class ImageFilterSettings {
   }
 }
 
-class CropRect {
-  final double left;
-  final double top;
-  final double right;
-  final double bottom;
+/// 4 corner points for perspective crop (normalized 0.0 - 1.0)
+class CropRegion {
+  final double tlX, tlY; // top-left
+  final double trX, trY; // top-right
+  final double blX, blY; // bottom-left
+  final double brX, brY; // bottom-right
 
-  const CropRect({
-    this.left = 0,
-    this.top = 0,
-    this.right = 0,
-    this.bottom = 0,
+  const CropRegion({
+    this.tlX = 0, this.tlY = 0,
+    this.trX = 1, this.trY = 0,
+    this.blX = 0, this.blY = 1,
+    this.brX = 1, this.brY = 1,
   });
 
-  bool get isActive => left > 0 || top > 0 || right > 0 || bottom > 0;
+  bool get isActive =>
+      tlX != 0 || tlY != 0 ||
+      trX != 1 || trY != 0 ||
+      blX != 0 || blY != 1 ||
+      brX != 1 || brY != 1;
 
-  CropRect copyWith({
-    double? left,
-    double? top,
-    double? right,
-    double? bottom,
-  }) {
-    return CropRect(
-      left: left ?? this.left,
-      top: top ?? this.top,
-      right: right ?? this.right,
-      bottom: bottom ?? this.bottom,
-    );
-  }
+  static const CropRegion none = CropRegion();
 }
 
 class AppSettings {
   final UiSize uiSize;
   final FilterPreset activePreset;
   final ImageFilterSettings filterSettings;
-  final CropRect cropRect;
+  final CropRegion cropRegion;
 
   const AppSettings({
     this.uiSize = UiSize.large,
     this.activePreset = FilterPreset.normal,
     this.filterSettings = const ImageFilterSettings(),
-    this.cropRect = const CropRect(),
+    this.cropRegion = const CropRegion(),
   });
 
   AppSettings copyWith({
     UiSize? uiSize,
     FilterPreset? activePreset,
     ImageFilterSettings? filterSettings,
-    CropRect? cropRect,
+    CropRegion? cropRegion,
   }) {
     return AppSettings(
       uiSize: uiSize ?? this.uiSize,
       activePreset: activePreset ?? this.activePreset,
       filterSettings: filterSettings ?? this.filterSettings,
-      cropRect: cropRect ?? this.cropRect,
+      cropRegion: cropRegion ?? this.cropRegion,
     );
   }
 

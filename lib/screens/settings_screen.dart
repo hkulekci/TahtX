@@ -59,12 +59,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Left: Camera settings
+            // Left column
             Expanded(
-              child: _buildCameraSection(scale),
+              child: Column(
+                children: [
+                  _buildCameraSection(scale),
+                  SizedBox(height: 16 * scale),
+                  _buildResetSection(provider, scale),
+                ],
+              ),
             ),
             SizedBox(width: 24 * scale),
-            // Right: UI settings
+            // Right column
             Expanded(
               child: _buildUiSection(provider, scale),
             ),
@@ -123,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               obscure: true,
             ),
             SizedBox(height: 20 * scale),
-            Divider(),
+            const Divider(),
             SizedBox(height: 12 * scale),
             Text(
               'Manuel RTSP URL (opsiyonel)',
@@ -225,6 +231,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             SizedBox(height: 8 * scale),
             ..._buildPresetTiles(provider, scale),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResetSection(SettingsProvider provider, double scale) {
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(16 * scale),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Sifirlama',
+              style: TextStyle(
+                fontSize: 16 * scale,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: 12 * scale),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: provider.cropRegion.isActive
+                    ? () {
+                        provider.resetCrop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Bolge secimi sifirlandi')),
+                        );
+                      }
+                    : null,
+                icon: Icon(Icons.crop_free, size: 20 * scale),
+                label: Text(
+                  'Bolge Secimini Sifirla',
+                  style: TextStyle(fontSize: 14 * scale),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.orange,
+                  padding: EdgeInsets.symmetric(vertical: 12 * scale),
+                ),
+              ),
+            ),
+            SizedBox(height: 8 * scale),
+            Text(
+              provider.cropRegion.isActive
+                  ? 'Aktif bolge secimi var'
+                  : 'Bolge secimi yok',
+              style: TextStyle(
+                fontSize: 11 * scale,
+                color: provider.cropRegion.isActive
+                    ? Colors.yellow
+                    : Colors.grey,
+              ),
+            ),
           ],
         ),
       ),
@@ -336,10 +398,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Baglanti hatasi: ${cameraProvider.errorMessage}'),
-          backgroundColor: Colors.red,
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.error, color: Colors.red),
+              SizedBox(width: 8),
+              Text('Baglanti Hatasi'),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: SelectableText(
+              cameraProvider.errorMessage ?? 'Bilinmeyen hata',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Tamam'),
+            ),
+          ],
         ),
       );
     }

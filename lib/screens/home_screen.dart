@@ -5,7 +5,6 @@ import '../providers/settings_provider.dart';
 import '../widgets/video_viewer.dart';
 import '../widgets/image_filter_controls.dart';
 import '../widgets/crop_selector.dart';
-import '../widgets/accessible_button.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,8 +15,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _showFilters = true;
   bool _showCropSelector = false;
+  bool _autoConnectAttempted = false;
 
   @override
   Widget build(BuildContext context) {
@@ -25,114 +24,153 @@ class _HomeScreenState extends State<HomeScreen> {
     final settingsProvider = context.watch<SettingsProvider>();
     final scale = settingsProvider.scaleFactor;
 
+    // Auto-connect on first build if settings exist
+    if (!_autoConnectAttempted) {
+      _autoConnectAttempted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _tryAutoConnect(cameraProvider, settingsProvider);
+      });
+    }
+
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top toolbar
-            _buildToolbar(cameraProvider, settingsProvider, scale),
-            // Video area
-            Expanded(
-              child: Stack(
-                children: [
-                  const VideoViewer(),
-                  if (_showCropSelector)
-                    CropSelector(
-                      onDone: () => setState(() => _showCropSelector = false),
-                    ),
-                ],
+      body: Stack(
+        children: [
+          // Video fills entire screen
+          const Positioned.fill(
+            child: VideoViewer(),
+          ),
+          // Crop selector overlay
+          if (_showCropSelector)
+            Positioned.fill(
+              child: CropSelector(
+                onDone: () => setState(() => _showCropSelector = false),
               ),
             ),
-            // Bottom filter controls
-            if (_showFilters) const ImageFilterControls(),
-          ],
-        ),
+          // Menu button at top right
+          Positioned(
+            top: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: _buildMenuButton(
+                  cameraProvider, settingsProvider, scale),
+            ),
+          ),
+          // Connection status indicator at top left
+          if (cameraProvider.state == CameraConnectionState.connecting)
+            Positioned(
+              top: 0,
+              left: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Container(
+                  margin: EdgeInsets.all(8 * scale),
+                  padding: EdgeInsets.all(8 * scale),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: SizedBox(
+                    width: 24 * scale,
+                    height: 24 * scale,
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  Widget _buildToolbar(
+  Widget _buildMenuButton(
     CameraProvider cameraProvider,
     SettingsProvider settingsProvider,
     double scale,
   ) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 4 * scale),
+      margin: EdgeInsets.all(8 * scale),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(color: Theme.of(context).dividerColor),
-        ),
+        color: Colors.black.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        children: [
-          // Connect/Disconnect button
-          AccessibleButton(
-            icon: cameraProvider.isConnected
-                ? Icons.videocam_off
-                : Icons.videocam,
-            label: cameraProvider.isConnected ? 'Kes' : 'Baglan',
-            isActive: cameraProvider.isConnected,
-            activeColor: Colors.green,
-            onPressed: () => _handleConnect(cameraProvider, settingsProvider),
+      child: PopupMenuButton<String>(
+        icon: Icon(Icons.menu, color: Colors.white, size: 28 * scale),
+        offset: Offset(0, 48 * scale),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        itemBuilder: (context) => [
+          _menuItem(
+            'connect',
+            cameraProvider.isConnected ? Icons.videocam_off : Icons.videocam,
+            cameraProvider.isConnected ? 'Baglanti Kes' : 'Baglan',
+            scale,
+            iconColor: cameraProvider.isConnected ? Colors.green : null,
           ),
-          SizedBox(width: 4 * scale),
-          // Filters toggle
-          AccessibleButton(
-            icon: Icons.tune,
-            label: 'Filtreler',
-            isActive: _showFilters,
-            onPressed: () => setState(() => _showFilters = !_showFilters),
-          ),
-          SizedBox(width: 4 * scale),
-          // Crop selector
-          AccessibleButton(
-            icon: Icons.crop,
-            label: 'Bolge Sec',
-            isActive: _showCropSelector,
-            onPressed: () =>
-                setState(() => _showCropSelector = !_showCropSelector),
-          ),
-          SizedBox(width: 4 * scale),
-          // Reset crop
-          if (settingsProvider.cropRect.isActive) ...[
-            AccessibleButton(
-              icon: Icons.crop_free,
-              label: 'Sifirla',
-              onPressed: () => settingsProvider.resetCrop(),
-            ),
-            SizedBox(width: 4 * scale),
-          ],
-          const Spacer(),
-          // Connection status
-          if (cameraProvider.state == CameraConnectionState.connecting)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8 * scale),
-              child: SizedBox(
-                width: 20 * scale,
-                height: 20 * scale,
-                child: const CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          if (cameraProvider.isConnected)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8 * scale),
-              child: Icon(Icons.circle, color: Colors.green, size: 12 * scale),
-            ),
-          // Settings
-          AccessibleButton(
-            icon: Icons.settings,
-            label: 'Ayarlar',
-            onPressed: () {
+          const PopupMenuDivider(),
+          _menuItem('filters', Icons.tune, 'Filtreler', scale),
+          _menuItem('crop', Icons.crop, 'Bolge Sec', scale,
+              iconColor: settingsProvider.cropRegion.isActive
+                  ? Colors.yellow
+                  : null),
+          const PopupMenuDivider(),
+          _menuItem('settings', Icons.settings, 'Ayarlar', scale),
+        ],
+        onSelected: (value) {
+          switch (value) {
+            case 'connect':
+              _handleConnect(cameraProvider, settingsProvider);
+            case 'filters':
+              _showFilterSheet(context);
+            case 'crop':
+              setState(() => _showCropSelector = !_showCropSelector);
+            case 'settings':
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SettingsScreen()),
               );
-            },
-          ),
+          }
+        },
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _menuItem(
+    String value,
+    IconData icon,
+    String label,
+    double scale, {
+    Color? iconColor,
+  }) {
+    return PopupMenuItem(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 22 * scale, color: iconColor),
+          SizedBox(width: 12 * scale),
+          Text(label, style: TextStyle(fontSize: 15 * scale)),
         ],
       ),
     );
+  }
+
+  void _showFilterSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const ImageFilterControls(),
+    );
+  }
+
+  void _tryAutoConnect(
+    CameraProvider cameraProvider,
+    SettingsProvider settingsProvider,
+  ) {
+    final camSettings = settingsProvider.cameraSettings;
+    if (camSettings.isValid ||
+        (camSettings.manualRtspUrl?.isNotEmpty ?? false)) {
+      cameraProvider.connect(camSettings);
+    }
   }
 
   void _handleConnect(
@@ -143,8 +181,8 @@ class _HomeScreenState extends State<HomeScreen> {
       cameraProvider.disconnect();
     } else {
       final camSettings = settingsProvider.cameraSettings;
-      if (!camSettings.isValid && (camSettings.manualRtspUrl?.isEmpty ?? true)) {
-        // No settings, open settings screen
+      if (!camSettings.isValid &&
+          (camSettings.manualRtspUrl?.isEmpty ?? true)) {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const SettingsScreen()),

@@ -25,6 +25,16 @@ class OnvifProfile {
 }
 
 class OnvifService {
+  String? _mediaServiceUrl;
+
+  // Common ONVIF device service paths to try
+  static const _devicePaths = [
+    '/onvif/device_service',
+    '/onvif/devices',
+    '/onvif/service',
+    '/onvif',
+  ];
+
   String _createNonce() {
     final random = Random.secure();
     final nonceBytes = List<int>.generate(20, (_) => random.nextInt(256));
@@ -55,12 +65,15 @@ class OnvifService {
     </s:Header>''';
   }
 
-  String _buildSoapEnvelope(String body, String username, String password) {
+  String _buildSoapEnvelope(String body, String username, String password,
+      {String extraNamespaces = ''}) {
     final securityHeader = _createSecurityHeader(username, password);
     return '''<?xml version="1.0" encoding="UTF-8"?>
 <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"
             xmlns:trt="http://www.onvif.org/ver10/media/wsdl"
-            xmlns:tt="http://www.onvif.org/ver10/schema">
+            xmlns:tt="http://www.onvif.org/ver10/schema"
+            xmlns:tds="http://www.onvif.org/ver10/device/wsdl"
+            $extraNamespaces>
   $securityHeader
   <s:Body>
     $body
@@ -69,24 +82,106 @@ class OnvifService {
   }
 
   Future<String> _sendRequest(String url, String soapBody) async {
-    final response = await http.post(
-      Uri.parse(url),
-      headers: {'Content-Type': 'application/soap+xml; charset=utf-8'},
-      body: soapBody,
-    );
+    final response = await http
+        .post(
+          Uri.parse(url),
+          headers: {'Content-Type': 'application/soap+xml; charset=utf-8'},
+          body: soapBody,
+        )
+        .timeout(const Duration(seconds: 10));
 
     if (response.statusCode != 200) {
+      final bodySnippet = response.body.length > 200
+          ? response.body.substring(0, 200)
+          : response.body;
       throw OnvifException(
-        'ONVIF istegi basarisiz: ${response.statusCode}\n${response.body}',
+        'HTTP ${response.statusCode}: $bodySnippet',
       );
     }
 
     return response.body;
   }
 
+  /// Discover the correct device service URL by trying common paths
+  Future<String> _findDeviceServiceUrl(CameraSettings settings) async {
+    final baseUrl = 'http://${settings.ipAddress}:${settings.port}';
+    final errors = <String>[];
+
+    for (final path in _devicePaths) {
+      final url = '$baseUrl$path';
+      try {
+        final body = _buildSoapEnvelope(
+          '<tds:GetCapabilities><tds:Category>All</tds:Category></tds:GetCapabilities>',
+          settings.username,
+          settings.password,
+        );
+        await _sendRequest(url, body);
+        return url; // This path works
+      } catch (e) {
+        errors.add('$path: $e');
+      }
+    }
+
+    throw OnvifException(
+      'ONVIF servisi bulunamadi. Kamerada ONVIF aktif mi?\n'
+      'Denenen yollar:\n${errors.join('\n')}',
+    );
+  }
+
+  /// Get the media service URL from camera capabilities
+  Future<String> _getMediaServiceUrl(CameraSettings settings) async {
+    if (_mediaServiceUrl != null) return _mediaServiceUrl!;
+
+    final deviceUrl = await _findDeviceServiceUrl(settings);
+
+    final body = _buildSoapEnvelope(
+      '<tds:GetCapabilities><tds:Category>Media</tds:Category></tds:GetCapabilities>',
+      settings.username,
+      settings.password,
+    );
+
+    final responseXml = await _sendRequest(deviceUrl, body);
+    final document = XmlDocument.parse(responseXml);
+
+    // Look for Media XAddr in capabilities
+    final mediaElements = document.findAllElements('Media');
+    for (final media in mediaElements) {
+      final xAddr = media.findAllElements('XAddr').firstOrNull;
+      if (xAddr != null && xAddr.innerText.isNotEmpty) {
+        _mediaServiceUrl = xAddr.innerText;
+        return _mediaServiceUrl!;
+      }
+    }
+
+    // Fallback: try common media service paths
+    final baseUrl = 'http://${settings.ipAddress}:${settings.port}';
+    final mediaPaths = [
+      '/onvif/media_service',
+      '/onvif/media',
+      '/onvif/Media',
+    ];
+
+    for (final path in mediaPaths) {
+      final mediaUrl = '$baseUrl$path';
+      try {
+        final testBody = _buildSoapEnvelope(
+          '<trt:GetProfiles/>',
+          settings.username,
+          settings.password,
+        );
+        await _sendRequest(mediaUrl, testBody);
+        _mediaServiceUrl = mediaUrl;
+        return _mediaServiceUrl!;
+      } catch (_) {}
+    }
+
+    // Last resort: use device URL for media requests too
+    _mediaServiceUrl = deviceUrl;
+    return _mediaServiceUrl!;
+  }
+
   Future<List<OnvifProfile>> getProfiles(CameraSettings settings) async {
-    final mediaUrl =
-        'http://${settings.ipAddress}:${settings.port}/onvif/media_service';
+    final mediaUrl = await _getMediaServiceUrl(settings);
 
     final body = _buildSoapEnvelope(
       '<trt:GetProfiles/>',
@@ -98,18 +193,17 @@ class OnvifService {
     final document = XmlDocument.parse(responseXml);
 
     final profiles = <OnvifProfile>[];
-    final profileElements = document.findAllElements('Profiles',
+
+    // Try with namespace first, then without
+    var profileElements = document.findAllElements('Profiles',
         namespace: 'http://www.onvif.org/ver10/media/wsdl');
 
     if (profileElements.isEmpty) {
-      final altElements = document.findAllElements('Profiles');
-      for (final element in altElements) {
-        profiles.add(_parseProfile(element));
-      }
-    } else {
-      for (final element in profileElements) {
-        profiles.add(_parseProfile(element));
-      }
+      profileElements = document.findAllElements('Profiles');
+    }
+
+    for (final element in profileElements) {
+      profiles.add(_parseProfile(element));
     }
 
     return profiles;
@@ -131,13 +225,13 @@ class OnvifService {
           resolution.findAllElements('Height').firstOrNull?.innerText ?? '');
     }
 
-    return OnvifProfile(token: token, name: name, width: width, height: height);
+    return OnvifProfile(
+        token: token, name: name, width: width, height: height);
   }
 
   Future<String> getStreamUri(
       CameraSettings settings, String profileToken) async {
-    final mediaUrl =
-        'http://${settings.ipAddress}:${settings.port}/onvif/media_service';
+    final mediaUrl = await _getMediaServiceUrl(settings);
 
     final body = _buildSoapEnvelope(
       '''<trt:GetStreamUri>
@@ -156,12 +250,46 @@ class OnvifService {
     final responseXml = await _sendRequest(mediaUrl, body);
     final document = XmlDocument.parse(responseXml);
 
-    final uriElement = document.findAllElements('Uri').firstOrNull;
-    if (uriElement == null) {
-      throw OnvifException('Stream URI bulunamadi');
+    // Try multiple ways to find the URI element
+    String? uri;
+
+    // 1. Try "Uri" element
+    uri = document.findAllElements('Uri').firstOrNull?.innerText;
+
+    // 2. Try "MediaUri" > "Uri"
+    if (uri == null || uri.isEmpty) {
+      final mediaUri = document.findAllElements('MediaUri').firstOrNull;
+      uri = mediaUri?.findAllElements('Uri').firstOrNull?.innerText;
     }
 
-    var uri = uriElement.innerText;
+    // 3. Try "GetStreamUriResponse" > any element containing rtsp://
+    if (uri == null || uri.isEmpty) {
+      final allElements = document.findAllElements('*');
+      for (final el in allElements) {
+        if (el.innerText.contains('rtsp://')) {
+          uri = el.innerText;
+          break;
+        }
+      }
+    }
+
+    // 4. Search raw XML for rtsp:// as last resort
+    if (uri == null || uri.isEmpty) {
+      final rtspMatch = RegExp(r'rtsp://[^\s<>"]+').firstMatch(responseXml);
+      if (rtspMatch != null) {
+        uri = rtspMatch.group(0);
+      }
+    }
+
+    if (uri == null || uri.isEmpty) {
+      // Include response snippet for debugging
+      final snippet = responseXml.length > 500
+          ? responseXml.substring(0, 500)
+          : responseXml;
+      throw OnvifException(
+        'Stream URI bulunamadi.\nKamera yaniti:\n$snippet',
+      );
+    }
 
     // Add credentials to RTSP URL if not present
     if (uri.startsWith('rtsp://') &&
@@ -179,14 +307,52 @@ class OnvifService {
   Future<String> getBestStreamUri(CameraSettings settings) async {
     final profiles = await getProfiles(settings);
     if (profiles.isEmpty) {
-      throw OnvifException('Kamera profili bulunamadi');
+      // Profiles empty - try common RTSP URLs as fallback
+      return _tryCommonRtspUrls(settings);
     }
 
     // Sort by resolution descending, pick the highest
     profiles.sort((a, b) => b.resolution.compareTo(a.resolution));
     final bestProfile = profiles.first;
 
-    return getStreamUri(settings, bestProfile.token);
+    try {
+      return await getStreamUri(settings, bestProfile.token);
+    } catch (_) {
+      // GetStreamUri failed, try common RTSP URLs
+      return _tryCommonRtspUrls(settings);
+    }
+  }
+
+  /// Try common RTSP URL patterns as fallback
+  Future<String> _tryCommonRtspUrls(CameraSettings settings) async {
+    final cred = settings.username.isNotEmpty
+        ? '${Uri.encodeComponent(settings.username)}:${Uri.encodeComponent(settings.password)}@'
+        : '';
+    final ip = settings.ipAddress;
+
+    final commonUrls = [
+      'rtsp://$cred$ip:554/stream1',
+      'rtsp://$cred$ip:554/cam/realmonitor?channel=1&subtype=0',
+      'rtsp://$cred$ip:554/h264/ch1/main/av_stream',
+      'rtsp://$cred$ip:554/Streaming/Channels/101',
+      'rtsp://$cred$ip:554/live/ch00_0',
+      'rtsp://$cred$ip:554/ch0_0.h264',
+      'rtsp://$cred$ip:554/live0',
+      'rtsp://$cred$ip:554/',
+    ];
+
+    // We can't easily test RTSP URLs without VLC, so return the most common one
+    // The user can override with manual RTSP URL if needed
+    throw OnvifException(
+      'ONVIF ile stream URL alinamadi.\n\n'
+      'Manuel RTSP URL deneyin:\n'
+      '${commonUrls.take(4).join('\n')}',
+    );
+  }
+
+  /// Reset cached URLs (call when camera settings change)
+  void resetCache() {
+    _mediaServiceUrl = null;
   }
 }
 

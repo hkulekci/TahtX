@@ -11,122 +11,216 @@ class ImageFilterControls extends StatelessWidget {
     final provider = context.watch<SettingsProvider>();
     final filters = provider.filterSettings;
     final scale = provider.scaleFactor;
-    final theme = Theme.of(context);
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12 * scale, vertical: 4 * scale),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(
-          top: BorderSide(color: theme.dividerColor),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Preset buttons row
-          Row(
+    return DraggableScrollableSheet(
+      initialChildSize: 0.9,
+      minChildSize: 0.5,
+      maxChildSize: 1.0,
+      builder: (context, scrollController) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: Column(
             children: [
-              Text(
-                'Preset:',
-                style: TextStyle(fontSize: 12 * scale, fontWeight: FontWeight.bold),
+              // Drag handle
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 10 * scale),
+                child: Container(
+                  width: 40 * scale,
+                  height: 4 * scale,
+                  decoration: BoxDecoration(
+                    color: Colors.grey,
+                    borderRadius: BorderRadius.circular(2 * scale),
+                  ),
+                ),
               ),
-              SizedBox(width: 8 * scale),
-              ..._buildPresetChips(context, provider, scale),
-              const Spacer(),
-              // Invert toggle
-              _InvertButton(
-                isActive: filters.inverted,
-                scale: scale,
-                onPressed: () => provider.toggleInverted(),
+              // Title
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16 * scale),
+                child: Row(
+                  children: [
+                    Icon(Icons.tune, size: 24 * scale),
+                    SizedBox(width: 8 * scale),
+                    Text(
+                      'Goruntu Filtreleri',
+                      style: TextStyle(
+                        fontSize: 18 * scale,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(Icons.close, size: 24 * scale),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, indent: 16 * scale, endIndent: 16 * scale),
+              // Scrollable content
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  padding: EdgeInsets.all(16 * scale),
+                  children: [
+                    // Presets section
+                    Text(
+                      'Hazir Ayarlar',
+                      style: TextStyle(
+                        fontSize: 16 * scale,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 12 * scale),
+                    _buildPresetGrid(context, provider, scale),
+                    SizedBox(height: 24 * scale),
+                    // Sliders section
+                    Text(
+                      'Manuel Ayarlar',
+                      style: TextStyle(
+                        fontSize: 16 * scale,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 16 * scale),
+                    _FilterSlider(
+                      label: 'Kontrast',
+                      icon: Icons.contrast,
+                      value: filters.contrast,
+                      min: 0.0,
+                      max: 3.0,
+                      scale: scale,
+                      onChanged: (v) => provider.updateContrast(v),
+                    ),
+                    SizedBox(height: 12 * scale),
+                    _FilterSlider(
+                      label: 'Parlaklik',
+                      icon: Icons.brightness_6,
+                      value: filters.brightness,
+                      min: 0.0,
+                      max: 2.0,
+                      scale: scale,
+                      onChanged: (v) => provider.updateBrightness(v),
+                    ),
+                    SizedBox(height: 12 * scale),
+                    _FilterSlider(
+                      label: 'Keskinlik',
+                      icon: Icons.deblur,
+                      value: filters.sharpness,
+                      min: 0.0,
+                      max: 2.0,
+                      scale: scale,
+                      onChanged: (v) => provider.updateSharpness(v),
+                    ),
+                    SizedBox(height: 12 * scale),
+                    _FilterSlider(
+                      label: 'Renk Sicakligi',
+                      icon: Icons.palette,
+                      value: filters.hue,
+                      min: -180.0,
+                      max: 180.0,
+                      scale: scale,
+                      onChanged: (v) => provider.updateHue(v),
+                    ),
+                    SizedBox(height: 20 * scale),
+                    // Invert toggle
+                    _InvertTile(
+                      isActive: filters.inverted,
+                      scale: scale,
+                      onPressed: () => provider.toggleInverted(),
+                    ),
+                    SizedBox(height: 32 * scale),
+                  ],
+                ),
               ),
             ],
           ),
-          SizedBox(height: 4 * scale),
-          // Sliders row
-          Row(
-            children: [
-              Expanded(
-                child: _FilterSlider(
-                  label: 'Kontrast',
-                  value: filters.contrast,
-                  min: 0.0,
-                  max: 3.0,
-                  scale: scale,
-                  onChanged: (v) => provider.updateContrast(v),
-                ),
-              ),
-              Expanded(
-                child: _FilterSlider(
-                  label: 'Parlaklik',
-                  value: filters.brightness,
-                  min: 0.0,
-                  max: 2.0,
-                  scale: scale,
-                  onChanged: (v) => provider.updateBrightness(v),
-                ),
-              ),
-              Expanded(
-                child: _FilterSlider(
-                  label: 'Keskinlik',
-                  value: filters.sharpness,
-                  min: 0.0,
-                  max: 2.0,
-                  scale: scale,
-                  onChanged: (v) => provider.updateSharpness(v),
-                ),
-              ),
-              Expanded(
-                child: _FilterSlider(
-                  label: 'Renk',
-                  value: filters.hue,
-                  min: -180.0,
-                  max: 180.0,
-                  scale: scale,
-                  onChanged: (v) => provider.updateHue(v),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  List<Widget> _buildPresetChips(
+  Widget _buildPresetGrid(
       BuildContext context, SettingsProvider provider, double scale) {
-    final presets = {
-      FilterPreset.normal: 'Normal',
-      FilterPreset.highContrast: 'Yuksek Kontrast',
-      FilterPreset.inverted: 'Ters Renk',
-      FilterPreset.nightMode: 'Gece Modu',
-    };
+    final presets = [
+      (FilterPreset.normal, 'Normal', Icons.brightness_auto, 'Varsayilan'),
+      (FilterPreset.highContrast, 'Yuksek Kontrast', Icons.contrast,
+          'Yazi okunurlugunu artirir'),
+      (FilterPreset.inverted, 'Ters Renk', Icons.invert_colors,
+          'Beyaz tahta → siyah arka plan'),
+      (FilterPreset.nightMode, 'Gece Modu', Icons.nightlight,
+          'Goz yorgunlugunu azaltir'),
+    ];
 
-    return presets.entries.map((entry) {
-      final isActive = provider.appSettings.activePreset == entry.key;
-      return Padding(
-        padding: EdgeInsets.only(right: 4 * scale),
-        child: ChoiceChip(
-          label: Text(
-            entry.value,
-            style: TextStyle(fontSize: 10 * scale),
+    return Wrap(
+      spacing: 8 * scale,
+      runSpacing: 8 * scale,
+      children: presets.map((preset) {
+        final (value, title, icon, subtitle) = preset;
+        final isActive = provider.appSettings.activePreset == value;
+
+        return SizedBox(
+          width: (MediaQuery.of(context).size.width / 2) - 24 * scale,
+          child: Card(
+            color: isActive
+                ? Theme.of(context).colorScheme.primaryContainer
+                : null,
+            elevation: isActive ? 4 : 1,
+            child: InkWell(
+              onTap: () => provider.applyPreset(value),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: EdgeInsets.all(12 * scale),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 28 * scale),
+                    SizedBox(width: 10 * scale),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 14 * scale,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: 11 * scale,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isActive)
+                      Icon(Icons.check_circle,
+                          color: Colors.green, size: 22 * scale),
+                  ],
+                ),
+              ),
+            ),
           ),
-          selected: isActive,
-          onSelected: (_) => provider.applyPreset(entry.key),
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-      );
-    }).toList();
+        );
+      }).toList(),
+    );
   }
 }
 
-class _InvertButton extends StatelessWidget {
+class _InvertTile extends StatelessWidget {
   final bool isActive;
   final double scale;
   final VoidCallback onPressed;
 
-  const _InvertButton({
+  const _InvertTile({
     required this.isActive,
     required this.scale,
     required this.onPressed,
@@ -134,21 +228,33 @@ class _InvertButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(
-        Icons.invert_colors,
-        size: 20 * scale,
-        color: isActive ? Theme.of(context).colorScheme.primary : null,
+    return Card(
+      color: isActive
+          ? Theme.of(context).colorScheme.primaryContainer
+          : null,
+      child: ListTile(
+        leading: Icon(Icons.invert_colors, size: 28 * scale),
+        title: Text(
+          'Renk Inversiyonu',
+          style: TextStyle(fontSize: 15 * scale, fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          'Siyah-beyaz renkleri tersine cevirir',
+          style: TextStyle(fontSize: 12 * scale),
+        ),
+        trailing: Switch(
+          value: isActive,
+          onChanged: (_) => onPressed(),
+        ),
+        onTap: onPressed,
       ),
-      onPressed: onPressed,
-      tooltip: 'Renk Inversiyonu',
-      visualDensity: VisualDensity.compact,
     );
   }
 }
 
 class _FilterSlider extends StatelessWidget {
   final String label;
+  final IconData icon;
   final double value;
   final double min;
   final double max;
@@ -157,6 +263,7 @@ class _FilterSlider extends StatelessWidget {
 
   const _FilterSlider({
     required this.label,
+    required this.icon,
     required this.value,
     required this.min,
     required this.max,
@@ -166,23 +273,40 @@ class _FilterSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Row(
       children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 10 * scale),
-        ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 3 * scale,
-            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6 * scale),
+        Icon(icon, size: 24 * scale),
+        SizedBox(width: 8 * scale),
+        SizedBox(
+          width: 100 * scale,
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 14 * scale),
           ),
-          child: Slider(
-            value: value,
-            min: min,
-            max: max,
-            onChanged: onChanged,
+        ),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4 * scale,
+              thumbShape:
+                  RoundSliderThumbShape(enabledThumbRadius: 10 * scale),
+              overlayShape:
+                  RoundSliderOverlayShape(overlayRadius: 20 * scale),
+            ),
+            child: Slider(
+              value: value,
+              min: min,
+              max: max,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 48 * scale,
+          child: Text(
+            value.toStringAsFixed(1),
+            style: TextStyle(fontSize: 13 * scale),
+            textAlign: TextAlign.right,
           ),
         ),
       ],

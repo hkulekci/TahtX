@@ -13,7 +13,7 @@ class SettingsProvider extends ChangeNotifier {
   AppSettings get appSettings => _appSettings;
   CameraSettings get cameraSettings => _cameraSettings;
   ImageFilterSettings get filterSettings => _appSettings.filterSettings;
-  CropRect get cropRect => _appSettings.cropRect;
+  CropRegion get cropRegion => _appSettings.cropRegion;
   UiSize get uiSize => _appSettings.uiSize;
   double get scaleFactor => _appSettings.scaleFactor;
 
@@ -74,13 +74,13 @@ class SettingsProvider extends ChangeNotifier {
         filterSettings.copyWith(inverted: !filterSettings.inverted));
   }
 
-  Future<void> updateCropRect(CropRect rect) async {
-    _appSettings = _appSettings.copyWith(cropRect: rect);
+  Future<void> updateCropRegion(CropRegion region) async {
+    _appSettings = _appSettings.copyWith(cropRegion: region);
     await _service.saveAppSettings(_appSettings);
     notifyListeners();
   }
 
   Future<void> resetCrop() async {
-    await updateCropRect(const CropRect());
+    await updateCropRegion(CropRegion.none);
   }
 }

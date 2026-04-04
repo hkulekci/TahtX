@@ -12,10 +12,7 @@ class SettingsService {
   static const _sharpnessKey = 'filter_sharpness';
   static const _hueKey = 'filter_hue';
   static const _invertedKey = 'filter_inverted';
-  static const _cropLeftKey = 'crop_left';
-  static const _cropTopKey = 'crop_top';
-  static const _cropRightKey = 'crop_right';
-  static const _cropBottomKey = 'crop_bottom';
+  static const _cropKey = 'crop_region';
 
   late final SharedPreferences _prefs;
 
@@ -41,10 +38,11 @@ class SettingsService {
     await _prefs.setDouble(_sharpnessKey, settings.filterSettings.sharpness);
     await _prefs.setDouble(_hueKey, settings.filterSettings.hue);
     await _prefs.setBool(_invertedKey, settings.filterSettings.inverted);
-    await _prefs.setDouble(_cropLeftKey, settings.cropRect.left);
-    await _prefs.setDouble(_cropTopKey, settings.cropRect.top);
-    await _prefs.setDouble(_cropRightKey, settings.cropRect.right);
-    await _prefs.setDouble(_cropBottomKey, settings.cropRect.bottom);
+    final c = settings.cropRegion;
+    await _prefs.setString(_cropKey, jsonEncode([
+      c.tlX, c.tlY, c.trX, c.trY,
+      c.blX, c.blY, c.brX, c.brY,
+    ]));
   }
 
   AppSettings loadAppSettings() {
@@ -59,12 +57,20 @@ class SettingsService {
         hue: _prefs.getDouble(_hueKey) ?? 0.0,
         inverted: _prefs.getBool(_invertedKey) ?? false,
       ),
-      cropRect: CropRect(
-        left: _prefs.getDouble(_cropLeftKey) ?? 0,
-        top: _prefs.getDouble(_cropTopKey) ?? 0,
-        right: _prefs.getDouble(_cropRightKey) ?? 0,
-        bottom: _prefs.getDouble(_cropBottomKey) ?? 0,
-      ),
+      cropRegion: _loadCropRegion(),
+    );
+  }
+
+  CropRegion _loadCropRegion() {
+    final json = _prefs.getString(_cropKey);
+    if (json == null) return const CropRegion();
+    final list = (jsonDecode(json) as List).cast<num>();
+    if (list.length != 8) return const CropRegion();
+    return CropRegion(
+      tlX: list[0].toDouble(), tlY: list[1].toDouble(),
+      trX: list[2].toDouble(), trY: list[3].toDouble(),
+      blX: list[4].toDouble(), blY: list[5].toDouble(),
+      brX: list[6].toDouble(), brY: list[7].toDouble(),
     );
   }
 }
