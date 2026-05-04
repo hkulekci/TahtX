@@ -1,4 +1,4 @@
-package com.tahtapp.tahtapp
+package com.motivolog.tahtx
 
 import io.flutter.embedding.android.FlutterActivity
 

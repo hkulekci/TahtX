@@ -70,8 +70,21 @@ class SettingsProvider extends ChangeNotifier {
     await updateFilterSettings(filterSettings.copyWith(hue: value));
   }
 
-  Future<void> updateTextEnhance(double value) async {
-    await updateFilterSettings(filterSettings.copyWith(textEnhance: value));
+  Future<void> toggleWhiteboardMode() async {
+    await updateFilterSettings(
+        filterSettings.copyWith(whiteboardMode: !filterSettings.whiteboardMode));
+  }
+
+  Future<void> updateWbThreshold(double value) async {
+    await updateFilterSettings(filterSettings.copyWith(wbThreshold: value));
+  }
+
+  Future<void> updateWbSharpness(double value) async {
+    await updateFilterSettings(filterSettings.copyWith(wbSharpness: value));
+  }
+
+  Future<void> updateWbBrightness(double value) async {
+    await updateFilterSettings(filterSettings.copyWith(wbBrightness: value));
   }
 
   Future<void> toggleInverted() async {

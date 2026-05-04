@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/camera_provider.dart';
 import '../providers/settings_provider.dart';
@@ -18,6 +19,17 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showCropSelector = false;
   bool _menuOpen = false;
   bool _autoConnectAttempted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Force landscape on every screen entry
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -142,9 +142,9 @@ class ColorThemeData {
       fgColor: 0xFF000000,
       bgColor: 0xFFFFFFFF,
       matrix: [
-        3, 3, 3, 0, -600,
-        3, 3, 3, 0, -600,
-        3, 3, 3, 0, -600,
+        2, 2, 2, 0, -300,
+        2, 2, 2, 0, -300,
+        2, 2, 2, 0, -300,
         0, 0, 0, 1, 0,
       ],
     ),
@@ -152,11 +152,11 @@ class ColorThemeData {
       name: 'Siyah Yazı',
       fgColor: 0xFF000000,
       bgColor: 0xFFFFFFFF,
-      // Aggressive binarization: push to pure B&W
+      // Grayscale only, user controls contrast separately
       matrix: [
-        5, 5, 5, 0, -900,
-        5, 5, 5, 0, -900,
-        5, 5, 5, 0, -900,
+        0.33, 0.59, 0.11, 0, 30,
+        0.33, 0.59, 0.11, 0, 30,
+        0.33, 0.59, 0.11, 0, 30,
         0, 0, 0, 1, 0,
       ],
     ),
@@ -164,11 +164,11 @@ class ColorThemeData {
       name: 'Beyaz Yazı',
       fgColor: 0xFFFFFFFF,
       bgColor: 0xFF000000,
-      // Inverted aggressive binarization: white text on black
+      // Inverted grayscale only, user controls contrast separately
       matrix: [
-        -5, -5, -5, 0, 900,
-        -5, -5, -5, 0, 900,
-        -5, -5, -5, 0, 900,
+        -0.33, -0.59, -0.11, 0, 225,
+        -0.33, -0.59, -0.11, 0, 225,
+        -0.33, -0.59, -0.11, 0, 225,
         0, 0, 0, 1, 0,
       ],
     ),
@@ -181,7 +181,10 @@ class ImageFilterSettings {
   final double sharpness;
   final double hue;
   final bool inverted;
-  final double textEnhance; // 0.0 = off, 1.0-3.0 = dilate radius for text thickening
+  final bool whiteboardMode;
+  final double wbThreshold;
+  final double wbSharpness;
+  final double wbBrightness;
 
   const ImageFilterSettings({
     this.contrast = 1.0,
@@ -189,7 +192,10 @@ class ImageFilterSettings {
     this.sharpness = 0.0,
     this.hue = 0.0,
     this.inverted = false,
-    this.textEnhance = 0.0,
+    this.whiteboardMode = false,
+    this.wbThreshold = 0.55,
+    this.wbSharpness = 10.0,
+    this.wbBrightness = 0.05,
   });
 
   ImageFilterSettings copyWith({
@@ -198,7 +204,10 @@ class ImageFilterSettings {
     double? sharpness,
     double? hue,
     bool? inverted,
-    double? textEnhance,
+    bool? whiteboardMode,
+    double? wbThreshold,
+    double? wbSharpness,
+    double? wbBrightness,
   }) {
     return ImageFilterSettings(
       contrast: contrast ?? this.contrast,
@@ -206,7 +215,10 @@ class ImageFilterSettings {
       sharpness: sharpness ?? this.sharpness,
       hue: hue ?? this.hue,
       inverted: inverted ?? this.inverted,
-      textEnhance: textEnhance ?? this.textEnhance,
+      whiteboardMode: whiteboardMode ?? this.whiteboardMode,
+      wbThreshold: wbThreshold ?? this.wbThreshold,
+      wbSharpness: wbSharpness ?? this.wbSharpness,
+      wbBrightness: wbBrightness ?? this.wbBrightness,
     );
   }
 

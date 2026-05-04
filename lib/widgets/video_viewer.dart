@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -30,6 +31,31 @@ class _VideoViewerState extends State<VideoViewer> {
   StreamSubscription? _heightSub;
   int _videoWidth = 0;
   int _videoHeight = 0;
+
+  // Whiteboard shader
+  ui.FragmentShader? _wbShader;
+  bool _shaderLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadShader();
+  }
+
+  Future<void> _loadShader() async {
+    if (_shaderLoading) return;
+    _shaderLoading = true;
+    try {
+      final program = await ui.FragmentProgram.fromAsset(
+        'shaders/whiteboard.frag',
+      );
+      if (mounted) {
+        setState(() => _wbShader = program.fragmentShader());
+      }
+    } catch (e) {
+      debugPrint('Shader yüklenemedi: $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -167,48 +193,56 @@ class _VideoViewerState extends State<VideoViewer> {
       });
     }
 
-    final themeData = ColorThemeData.themes[colorTheme];
-    List<double>? colorMatrix;
-
-    if (themeData?.matrix != null) {
-      colorMatrix = themeData!.matrix;
-    }
-
-    if (filters.contrast != 1.0 || filters.brightness != 1.0) {
-      final c = filters.contrast;
-      final b = (filters.brightness - 1.0) * 255;
-      final cbMatrix = <double>[
-        c, 0, 0, 0, b,
-        0, c, 0, 0, b,
-        0, 0, c, 0, b,
-        0, 0, 0, 1, 0,
-      ];
-      colorMatrix = colorMatrix != null
-          ? _multiplyColorMatrix(colorMatrix, cbMatrix)
-          : cbMatrix;
-    }
-
-    if (filters.inverted) {
-      const invMatrix = <double>[
-        -1, 0, 0, 0, 255,
-        0, -1, 0, 0, 255,
-        0, 0, -1, 0, 255,
-        0, 0, 0, 1, 0,
-      ];
-      colorMatrix = colorMatrix != null
-          ? _multiplyColorMatrix(colorMatrix, invMatrix)
-          : invMatrix;
-    }
-
     Widget player = Video(
       controller: _videoController!,
       fill: Colors.black,
       controls: NoVideoControls,
     );
 
-    if (colorMatrix != null) {
+    // Step 1: Apply contrast/brightness FIRST (on original image)
+    if (filters.contrast != 1.0 || filters.brightness != 1.0) {
+      final c = filters.contrast;
+      final b = (filters.brightness - 1.0) * 255;
       player = ColorFiltered(
-        colorFilter: ColorFilter.matrix(colorMatrix),
+        colorFilter: ColorFilter.matrix(<double>[
+          c, 0, 0, 0, b,
+          0, c, 0, 0, b,
+          0, 0, c, 0, b,
+          0, 0, 0, 1, 0,
+        ]),
+        child: player,
+      );
+    }
+
+    // Step 2: Apply inversion
+    if (filters.inverted) {
+      player = ColorFiltered(
+        colorFilter: const ColorFilter.matrix(<double>[
+          -1, 0, 0, 0, 255,
+          0, -1, 0, 0, 255,
+          0, 0, -1, 0, 255,
+          0, 0, 0, 1, 0,
+        ]),
+        child: player,
+      );
+    }
+
+    // Step 3: Apply color theme
+    final themeData = ColorThemeData.themes[colorTheme];
+    if (themeData?.matrix != null) {
+      player = ColorFiltered(
+        colorFilter: ColorFilter.matrix(themeData!.matrix!),
+        child: player,
+      );
+    }
+
+    // Step 4: Apply whiteboard enhancement shader
+    if (filters.whiteboardMode && _wbShader != null) {
+      player = _WhiteboardShaderWidget(
+        shader: _wbShader!,
+        threshold: filters.wbThreshold,
+        sharpness: filters.wbSharpness,
+        brightness: filters.wbBrightness,
         child: player,
       );
     }
@@ -288,21 +322,6 @@ class _VideoViewerState extends State<VideoViewer> {
     );
   }
 
-  List<double> _multiplyColorMatrix(List<double> a, List<double> b) {
-    final result = List<double>.filled(20, 0);
-    for (int row = 0; row < 4; row++) {
-      for (int col = 0; col < 5; col++) {
-        double sum = 0;
-        for (int k = 0; k < 4; k++) {
-          sum += a[row * 5 + k] * b[k * 5 + col];
-        }
-        if (col == 4) sum += a[row * 5 + 4];
-        result[row * 5 + col] = sum;
-      }
-    }
-    return result;
-  }
-
   Widget _buildPlaceholder(CameraProvider provider) {
     final scale = context.read<SettingsProvider>().scaleFactor;
 
@@ -352,6 +371,44 @@ class _VideoViewerState extends State<VideoViewer> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Applies whiteboard enhancement GLSL shader
+class _WhiteboardShaderWidget extends StatelessWidget {
+  final ui.FragmentShader shader;
+  final double threshold;
+  final double sharpness;
+  final double brightness;
+  final Widget child;
+
+  const _WhiteboardShaderWidget({
+    required this.shader,
+    required this.threshold,
+    required this.sharpness,
+    required this.brightness,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (rect) {
+            shader
+              ..setFloat(0, rect.width)   // uSize.x
+              ..setFloat(1, rect.height)  // uSize.y
+              ..setFloat(2, threshold)    // uThreshold
+              ..setFloat(3, sharpness)    // uSharpness
+              ..setFloat(4, brightness);  // uBrightness
+            return shader;
+          },
+          child: child,
+        );
+      },
     );
   }
 }

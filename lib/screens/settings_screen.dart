@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/camera_provider.dart';
@@ -22,6 +23,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     final settings = context.read<SettingsProvider>().cameraSettings;
     _ipController = TextEditingController(text: settings.ipAddress);
     _portController = TextEditingController(text: settings.port.toString());

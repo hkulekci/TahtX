@@ -12,7 +12,10 @@ class SettingsService {
   static const _sharpnessKey = 'filter_sharpness';
   static const _hueKey = 'filter_hue';
   static const _invertedKey = 'filter_inverted';
-  static const _textEnhanceKey = 'filter_text_enhance';
+  static const _wbModeKey = 'wb_mode';
+  static const _wbThresholdKey = 'wb_threshold';
+  static const _wbSharpnessKey = 'wb_sharpness';
+  static const _wbBrightnessKey = 'wb_brightness';
   static const _cropKey = 'crop_region';
   static const _colorThemeKey = 'color_theme';
 
@@ -40,7 +43,10 @@ class SettingsService {
     await _prefs.setDouble(_sharpnessKey, settings.filterSettings.sharpness);
     await _prefs.setDouble(_hueKey, settings.filterSettings.hue);
     await _prefs.setBool(_invertedKey, settings.filterSettings.inverted);
-    await _prefs.setDouble(_textEnhanceKey, settings.filterSettings.textEnhance);
+    await _prefs.setBool(_wbModeKey, settings.filterSettings.whiteboardMode);
+    await _prefs.setDouble(_wbThresholdKey, settings.filterSettings.wbThreshold);
+    await _prefs.setDouble(_wbSharpnessKey, settings.filterSettings.wbSharpness);
+    await _prefs.setDouble(_wbBrightnessKey, settings.filterSettings.wbBrightness);
     final c = settings.cropRegion;
     await _prefs.setInt(_colorThemeKey, settings.colorTheme.index);
     await _prefs.setString(_cropKey, jsonEncode([
@@ -60,7 +66,10 @@ class SettingsService {
         sharpness: _prefs.getDouble(_sharpnessKey) ?? 0.0,
         hue: _prefs.getDouble(_hueKey) ?? 0.0,
         inverted: _prefs.getBool(_invertedKey) ?? false,
-        textEnhance: _prefs.getDouble(_textEnhanceKey) ?? 0.0,
+        whiteboardMode: _prefs.getBool(_wbModeKey) ?? false,
+        wbThreshold: _prefs.getDouble(_wbThresholdKey) ?? 0.55,
+        wbSharpness: _prefs.getDouble(_wbSharpnessKey) ?? 10.0,
+        wbBrightness: _prefs.getDouble(_wbBrightnessKey) ?? 0.05,
       ),
       cropRegion: _loadCropRegion(),
       colorTheme: ColorTheme.values[

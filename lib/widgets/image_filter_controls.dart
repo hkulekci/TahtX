@@ -87,6 +87,91 @@ class ImageFilterControls extends StatelessWidget {
                     SizedBox(height: 12 * scale),
                     _buildColorThemeGrid(context, provider, scale),
                     SizedBox(height: 24 * scale),
+                    // Whiteboard enhancement section
+                    Text(
+                      'Tahta Netleştirme',
+                      style: TextStyle(
+                        fontSize: 16 * scale,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 8 * scale),
+                    Card(
+                      color: filters.whiteboardMode
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : null,
+                      child: ListTile(
+                        leading: Icon(Icons.auto_fix_high, size: 28 * scale),
+                        title: Text(
+                          'Tahta Modu',
+                          style: TextStyle(
+                              fontSize: 15 * scale,
+                              fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text(
+                          'Yazıları siyah-beyaz netleştirir (GPU shader)',
+                          style: TextStyle(fontSize: 12 * scale),
+                        ),
+                        trailing: Switch(
+                          value: filters.whiteboardMode,
+                          onChanged: (_) => provider.toggleWhiteboardMode(),
+                        ),
+                        onTap: () => provider.toggleWhiteboardMode(),
+                      ),
+                    ),
+                    if (filters.whiteboardMode) ...[
+                      SizedBox(height: 8 * scale),
+                      _FilterSlider(
+                        label: 'Eşik',
+                        icon: Icons.tonality,
+                        value: filters.wbThreshold,
+                        min: 0.3,
+                        max: 0.8,
+                        scale: scale,
+                        onChanged: (v) => provider.updateWbThreshold(v),
+                      ),
+                      SizedBox(height: 8 * scale),
+                      _FilterSlider(
+                        label: 'Sertlik',
+                        icon: Icons.tune,
+                        value: filters.wbSharpness,
+                        min: 2.0,
+                        max: 30.0,
+                        scale: scale,
+                        onChanged: (v) => provider.updateWbSharpness(v),
+                      ),
+                      SizedBox(height: 8 * scale),
+                      _FilterSlider(
+                        label: 'Aydınlık',
+                        icon: Icons.wb_sunny,
+                        value: filters.wbBrightness,
+                        min: -0.15,
+                        max: 0.2,
+                        scale: scale,
+                        onChanged: (v) => provider.updateWbBrightness(v),
+                      ),
+                      SizedBox(height: 8 * scale),
+                      // Quick presets
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _wbPreset(context, provider, scale,
+                                'Varsayılan', 0.55, 10.0, 0.05),
+                            SizedBox(width: 8 * scale),
+                            _wbPreset(context, provider, scale,
+                                'Sert', 0.50, 25.0, 0.0),
+                            SizedBox(width: 8 * scale),
+                            _wbPreset(context, provider, scale,
+                                'Yumuşak', 0.60, 5.0, 0.1),
+                            SizedBox(width: 8 * scale),
+                            _wbPreset(context, provider, scale,
+                                'Koyu Tahta', 0.40, 15.0, 0.0),
+                          ],
+                        ),
+                      ),
+                    ],
+                    SizedBox(height: 24 * scale),
                     // Sliders section
                     Text(
                       'Manuel Ayarlar',
@@ -286,6 +371,18 @@ class ImageFilterControls extends StatelessWidget {
           ),
         );
       }).toList(),
+    );
+  }
+
+  Widget _wbPreset(BuildContext context, SettingsProvider provider,
+      double scale, String label, double t, double s, double b) {
+    return OutlinedButton(
+      onPressed: () async {
+        await provider.updateWbThreshold(t);
+        await provider.updateWbSharpness(s);
+        await provider.updateWbBrightness(b);
+      },
+      child: Text(label, style: TextStyle(fontSize: 12 * scale)),
     );
   }
 }
