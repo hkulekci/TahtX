@@ -61,25 +61,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(16 * scale),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Left column
-            Expanded(
-              child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isNarrow = constraints.maxWidth < 700;
+
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildCameraSection(scale),
                   SizedBox(height: 16 * scale),
+                  _buildUiSection(provider, scale),
+                  SizedBox(height: 16 * scale),
                   _buildResetSection(provider, scale),
                 ],
-              ),
-            ),
-            SizedBox(width: 24 * scale),
-            // Right column
-            Expanded(
-              child: _buildUiSection(provider, scale),
-            ),
-          ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      _buildCameraSection(scale),
+                      SizedBox(height: 16 * scale),
+                      _buildResetSection(provider, scale),
+                    ],
+                  ),
+                ),
+                SizedBox(width: 24 * scale),
+                Expanded(
+                  child: _buildUiSection(provider, scale),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -202,32 +219,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SizedBox(height: 16 * scale),
             Text('UI Boyutu', style: TextStyle(fontSize: 13 * scale)),
             SizedBox(height: 8 * scale),
-            SegmentedButton<UiSize>(
-              segments: [
-                ButtonSegment(
-                  value: UiSize.small,
-                  label: Text('Küçük', style: TextStyle(fontSize: 11 * scale)),
-                  icon: Icon(Icons.text_fields, size: 16 * scale),
-                ),
-                ButtonSegment(
-                  value: UiSize.medium,
-                  label: Text('Orta', style: TextStyle(fontSize: 11 * scale)),
-                  icon: Icon(Icons.text_fields, size: 20 * scale),
-                ),
-                ButtonSegment(
-                  value: UiSize.large,
-                  label: Text('Büyük', style: TextStyle(fontSize: 11 * scale)),
-                  icon: Icon(Icons.text_fields, size: 24 * scale),
-                ),
-                ButtonSegment(
-                  value: UiSize.extraLarge,
-                  label:
-                      Text('Çok Büyük', style: TextStyle(fontSize: 11 * scale)),
-                  icon: Icon(Icons.text_fields, size: 28 * scale),
-                ),
-              ],
-              selected: {provider.uiSize},
-              onSelectionChanged: (set) => provider.updateUiSize(set.first),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 360;
+                return SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<UiSize>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: UiSize.small,
+                        label: Text(
+                          'Küçük',
+                          style: TextStyle(fontSize: 11 * scale),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        icon: compact
+                            ? null
+                            : Icon(Icons.text_fields, size: 16 * scale),
+                      ),
+                      ButtonSegment(
+                        value: UiSize.medium,
+                        label: Text(
+                          'Orta',
+                          style: TextStyle(fontSize: 11 * scale),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        icon: compact
+                            ? null
+                            : Icon(Icons.text_fields, size: 20 * scale),
+                      ),
+                      ButtonSegment(
+                        value: UiSize.large,
+                        label: Text(
+                          'Büyük',
+                          style: TextStyle(fontSize: 11 * scale),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        icon: compact
+                            ? null
+                            : Icon(Icons.text_fields, size: 24 * scale),
+                      ),
+                      ButtonSegment(
+                        value: UiSize.extraLarge,
+                        label: Text(
+                          compact ? 'Çok B.' : 'Çok Büyük',
+                          style: TextStyle(fontSize: 11 * scale),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        icon: compact
+                            ? null
+                            : Icon(Icons.text_fields, size: 28 * scale),
+                      ),
+                    ],
+                    selected: {provider.uiSize},
+                    onSelectionChanged: (set) =>
+                        provider.updateUiSize(set.first),
+                  ),
+                );
+              },
             ),
             SizedBox(height: 24 * scale),
             Text(

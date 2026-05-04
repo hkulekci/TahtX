@@ -179,17 +179,18 @@ class _VideoViewerState extends State<VideoViewer> {
 
     final url = cameraProvider.streamUrl!;
     if (_currentUrl != url) {
-      _initPlayer(url);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _currentUrl != url) _initPlayer(url);
+      });
     }
 
     if (_videoController == null) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    // Apply crop if changed
     if (_appliedCrop != crop) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _applyCropFilter(crop);
+        if (mounted) _applyCropFilter(crop);
       });
     }
 

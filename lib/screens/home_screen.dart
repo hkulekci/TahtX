@@ -23,12 +23,15 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Force landscape on every screen entry
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _autoConnectAttempted) return;
+      _autoConnectAttempted = true;
+      _tryAutoConnect(
+        context.read<CameraProvider>(),
+        context.read<SettingsProvider>(),
+      );
+    });
   }
 
   @override
@@ -36,13 +39,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final cameraProvider = context.watch<CameraProvider>();
     final settingsProvider = context.watch<SettingsProvider>();
     final scale = settingsProvider.scaleFactor;
-
-    if (!_autoConnectAttempted) {
-      _autoConnectAttempted = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _tryAutoConnect(cameraProvider, settingsProvider);
-      });
-    }
 
     return Scaffold(
       body: Stack(
